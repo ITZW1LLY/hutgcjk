@@ -1,0 +1,4224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Babetta 210: Town & Rail Express</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    padding: 8px;
+    background-color: #0b0d12;
+    color: #e8eaed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .app-card {
+    width: 100%;
+    max-width: 480px;
+    background-color: #171a21;
+    border-radius: 24px;
+    padding: 12px;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.78);
+    border: 1px solid #2b3140;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .route-header {
+    background: #1f2430;
+    border-radius: 15px;
+    padding: 9px 11px;
+    border: 1px solid #303746;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .route-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+  }
+  .route-title {
+    font-weight: 800;
+    color: #f8fafc;
+  }
+  .station-hud {
+    font-weight: 700;
+    color: #60a5fa;
+  }
+  .progress-track {
+    width: 100%;
+    height: 5px;
+    background: #0f1218;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f97316, #3b82f6, #10b981);
+    border-radius: 999px;
+    width: 5%;
+    transition: width 0.15s ease;
+  }
+  .econ-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    padding-top: 4px;
+    border-top: 1px solid #2e3545;
+  }
+  .econ-left, .econ-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .wallet-text {
+    font-weight: 800;
+    color: #fbbf24;
+  }
+  .loot-badge {
+    background: rgba(234, 179, 8, 0.18);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #fde047;
+    font-weight: 800;
+    font-size: 9.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    display: none;
+  }
+  .moped-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(249, 115, 22, 0.18);
+    border: 1px solid rgba(251, 146, 60, 0.45);
+    color: #fdba74;
+    font-weight: 800;
+    font-size: 9.5px;
+  }
+  .train-tag {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #1e3a8a;
+    color: #bfdbfe;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+  .flare-text {
+    font-weight: 800;
+    color: #fb7185;
+  }
+  .can-text {
+    font-weight: 800;
+    color: #4ade80;
+  }
+  .active-order-strip {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(90deg, rgba(234, 88, 12, 0.25), rgba(30, 41, 59, 0.92));
+    border: 1px solid rgba(249, 115, 22, 0.5);
+    border-radius: 12px;
+    padding: 5px 9px;
+    font-size: 10.5px;
+  }
+  .viewport-wrap {
+    position: relative;
+    width: 100%;
+    height: 266px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #64748b;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+    user-select: none;
+  }
+  #sceneCanvas {
+    width: 100%;
+    height: 266px;
+    display: block;
+  }
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 35;
+  }
+  @keyframes flashPulse {
+    0% { opacity: 0.95; }
+    100% { opacity: 0; }
+  }
+  .flash-active {
+    animation: flashPulse 0.35s ease-out forwards;
+  }
+  .speed-bubble {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(15, 23, 42, 0.9);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    font-weight: 800;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 11px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .banner-pill {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.9);
+    color: #f1f5f9;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    white-space: nowrap;
+    max-width: 58%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .top-right-btns {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 5px;
+    z-index: 25;
+  }
+  .circle-btn {
+    width: 31px;
+    height: 31px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(15, 23, 42, 0.85);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .circle-btn:active {
+    transform: scale(0.92);
+  }
+  .world-interact-btn {
+    display: none;
+    position: absolute;
+    top: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #059669, #10b981);
+    color: #ffffff;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.55);
+    cursor: pointer;
+    z-index: 24;
+    white-space: nowrap;
+  }
+  .world-interact-btn:active {
+    transform: translateX(-50%) scale(0.95);
+  }
+  .climb-mg-overlay {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    transform: translate(-50%, -50%);
+    width: 248px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #38bdf8;
+    border-radius: 16px;
+    padding: 10px 12px;
+    z-index: 32;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+    text-align: center;
+  }
+  .mg-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #e0f2fe;
+    margin-bottom: 7px;
+  }
+  .mg-track {
+    position: relative;
+    width: 100%;
+    height: 16px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid #475569;
+    margin-bottom: 8px;
+  }
+  .mg-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: #22c55e;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+  }
+  .mg-cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: #ffffff;
+    border-radius: 3px;
+    box-shadow: 0 0 8px #ffffff;
+    transform: translateX(-50%);
+  }
+  .mg-grab-btn {
+    width: 100%;
+    background: linear-gradient(90deg, #0284c7, #2563eb);
+    border: 1px solid #93c5fd;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 6px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .cop-escape-overlay {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%);
+    width: 266px;
+    background: rgba(69, 10, 10, 0.96);
+    border: 2px solid #ef4444;
+    border-radius: 16px;
+    padding: 10px 12px;
+    z-index: 34;
+    box-shadow: 0 12px 35px rgba(239, 68, 68, 0.55);
+    text-align: center;
+  }
+  .escape-title {
+    font-size: 12px;
+    font-weight: 900;
+    color: #fecaca;
+    margin-bottom: 4px;
+  }
+  .escape-sub {
+    font-size: 10px;
+    color: #fca5a5;
+    margin-bottom: 6px;
+  }
+  .escape-track {
+    width: 100%;
+    height: 12px;
+    background: #1f2937;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .escape-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f97316, #22c55e);
+    transition: width 0.08s ease;
+  }
+  .sprint-mash-btn {
+    width: 100%;
+    background: #ef4444;
+    border: 1px solid #fecaca;
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 900;
+    padding: 7px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .graffiti-studio-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 15, 25, 0.96);
+    z-index: 45;
+    padding: 8px 10px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .gs-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .gs-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 152px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #4ade80;
+    background: #1e293b;
+    touch-action: none;
+  }
+  #graffitiCanvas {
+    width: 100%;
+    height: 152px;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .gs-palette-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .gs-colors {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .gs-color-btn {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    padding: 0;
+  }
+  .gs-color-btn.active {
+    transform: scale(1.22);
+    border-color: #ffffff;
+    box-shadow: 0 0 8px #ffffff;
+  }
+  .gs-caps {
+    display: flex;
+    gap: 3px;
+  }
+  .gs-cap-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    padding: 3px 5px;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gs-cap-btn.active {
+    background: #22c55e;
+    color: #052e16;
+    border-color: #86efac;
+  }
+  .gs-actions {
+    display: grid;
+    grid-template-columns: 0.7fr 0.7fr 1.6fr;
+    gap: 6px;
+  }
+  .gs-btn {
+    border: none;
+    border-radius: 9px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gs-btn.undo { background: #334155; color: #f8fafc; }
+  .gs-btn.clear { background: #7f1d1d; color: #fecaca; }
+  .gs-btn.finish { background: #22c55e; color: #052e16; }
+  .grip-hud {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    width: 126px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 10px;
+    padding: 5px 8px;
+    z-index: 12;
+  }
+  .grip-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5px;
+    font-weight: 700;
+    margin-bottom: 3px;
+    color: #f1f5f9;
+  }
+  .grip-bar-bg {
+    width: 100%;
+    height: 5px;
+    background: #0f172a;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .grip-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: #10b981;
+    transition: width 0.08s linear, background-color 0.15s ease;
+  }
+  .speedo-box {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    pointer-events: none;
+    z-index: 12;
+    overflow: hidden;
+  }
+  #speedometerCanvas {
+    width: 72px;
+    height: 72px;
+    display: block;
+  }
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    text-align: center;
+    background: #1f2430;
+    padding: 6px;
+    border-radius: 13px;
+    border: 1px solid #2e3545;
+  }
+  .tele-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tele-label {
+    font-size: 9.5px;
+    color: #94a3b8;
+    margin-bottom: 1px;
+  }
+  .tele-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+  .drive-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.15fr;
+    gap: 6px;
+  }
+  .pedal-btn {
+    border: 1px solid #334155;
+    border-radius: 13px;
+    padding: 8px 4px;
+    font-weight: 800;
+    font-size: 11px;
+    color: #f8fafc;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  .pedal-btn.brake {
+    background: #3f1d24;
+    border-color: rgba(244, 63, 94, 0.5);
+  }
+  .pedal-btn.gas {
+    background: #143d2b;
+    border-color: rgba(16, 185, 129, 0.55);
+  }
+  .pedal-btn.jump {
+    background: #1e3a8a;
+    border-color: rgba(96, 165, 250, 0.55);
+  }
+  .pedal-btn:active, .pedal-btn.held {
+    transform: scale(0.95);
+    filter: brightness(1.25);
+  }
+  .action-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .act-btn {
+    background: #232936;
+    border: 1px solid #353d4f;
+    color: #f1f5f9;
+    border-radius: 12px;
+    padding: 6px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .act-btn:active {
+    transform: scale(0.95);
+  }
+  .act-btn.moped {
+    background: #432312;
+    border-color: rgba(249, 115, 22, 0.55);
+  }
+  .act-btn.spray {
+    background: #133829;
+    border-color: rgba(74, 222, 128, 0.55);
+  }
+  .act-btn.flare {
+    background: #3d1a22;
+    border-color: rgba(244, 63, 94, 0.5);
+  }
+  .act-btn.selfie {
+    background: #172e52;
+    border-color: #3b6cb7;
+  }
+  .act-title {
+    font-size: 9.5px;
+    font-weight: 800;
+  }
+  .act-sub {
+    font-size: 8px;
+    color: #94a3b8;
+  }
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    background: #111319;
+    padding: 4px;
+    border-radius: 13px;
+    border: 1px solid #2b3140;
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 6px 2px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #252b38;
+    color: #f8fafc;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .tab-panel {
+    display: none;
+    background: #1f2430;
+    border-radius: 15px;
+    padding: 10px;
+    border: 1px solid #303746;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tab-panel.active {
+    display: flex;
+  }
+  .arrival-board {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #13161f;
+    padding: 7px 10px;
+    border-radius: 11px;
+    border: 1px solid #2a3140;
+  }
+  .board-lbl {
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+  .board-train {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fbbf24;
+    margin-top: 1px;
+  }
+  .board-timer {
+    font-size: 14px;
+    font-weight: 800;
+    color: #60a5fa;
+  }
+  .section-lbl {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .activities-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .mini-card-btn {
+    background: #161922;
+    border: 1px solid #31394a;
+    border-radius: 11px;
+    padding: 7px 8px;
+    text-align: left;
+    color: #f1f5f9;
+    cursor: pointer;
+  }
+  .mini-card-btn:active {
+    transform: scale(0.96);
+  }
+  .orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .order-card {
+    background: #161922;
+    border: 1px solid #31394a;
+    border-radius: 12px;
+    padding: 7px 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .order-accept-btn {
+    background: #ea580c;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .order-accept-btn:disabled {
+    background: #334155;
+    color: #94a3b8;
+  }
+  .bag-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .specs-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    background: #13161f;
+    padding: 7px;
+    border-radius: 11px;
+    border: 1px solid #2a3140;
+    text-align: center;
+  }
+  .color-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #161922;
+    padding: 6px 9px;
+    border-radius: 10px;
+    border: 1px solid #2e3646;
+  }
+  .swatch-btn {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+  }
+  .swatch-btn.active {
+    border-color: #ffffff;
+    transform: scale(1.18);
+  }
+  .tuning-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    max-height: 205px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .tune-card {
+    background: #161922;
+    border: 1px solid #31394a;
+    border-radius: 11px;
+    padding: 7px 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .tune-btn {
+    background: #2563eb;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    padding: 6px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tune-btn.maxed {
+    background: #059669;
+  }
+  .gear-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .toggles-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .toggle-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #161922;
+    padding: 7px 9px;
+    border-radius: 11px;
+    border: 1px solid #31394a;
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+  .switch-btn {
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    border: 2px solid #64748b;
+    background: #1e293b;
+    padding: 2px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+  }
+  .switch-btn.on {
+    background: #3b82f6;
+    border-color: #60a5fa;
+  }
+  .switch-knob {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #94a3b8;
+    transition: transform 0.2s ease;
+  }
+  .switch-btn.on .switch-knob {
+    transform: translateX(18px);
+    background: #ffffff;
+  }
+  .gallery-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 3px;
+  }
+  .polaroid-card {
+    flex-shrink: 0;
+    width: 102px;
+    background: #f8fafc;
+    color: #0f172a;
+    border-radius: 10px;
+    padding: 4px 4px 6px;
+    position: relative;
+  }
+  .polaroid-card img {
+    width: 100%;
+    height: 66px;
+    object-fit: cover;
+    border-radius: 7px;
+    display: block;
+  }
+  .polaroid-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 800;
+    margin-top: 3px;
+  }
+  .polaroid-dl {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    text-decoration: none;
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .error-banner {
+    display: none;
+    background: #7f1d1d;
+    color: #fecaca;
+    padding: 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<main class="app-card">
+  <div id="errorBanner" class="error-banner"></div>
+
+  <!-- Route, Location & Economy Header -->
+  <header class="route-header">
+    <div class="route-top">
+      <span id="routeTitle" class="route-title">Town & Central Station</span>
+      <span id="stationHud" class="station-hud">Next train in 11s</span>
+    </div>
+    <div class="progress-track">
+      <div id="routeProgress" class="progress-fill"></div>
+    </div>
+    <div class="econ-bar">
+      <div class="econ-left">
+        <span class="wallet-text">₽ <span id="walletDisplay">150</span></span>
+        <span id="heistLootBadge" class="loot-badge">💰 0 ₽</span>
+        <span id="babettaTopBadge" class="moped-badge">Babetta 50cc (48 km/h)</span>
+      </div>
+      <div class="econ-right">
+        <span id="activeTrainTag" class="train-tag">No Train</span>
+        <span class="can-text">🎨 <span id="sprayCanDisplay">2</span></span>
+        <span class="flare-text">🧨 <span id="flareCountDisplay">2</span></span>
+      </div>
+    </div>
+    <div id="activeOrderStrip" class="active-order-strip">
+      <div>
+        <span style="font-weight:800;color:#fdba74;">🥡 <span id="orderFoodName">Hot Pelmeni</span></span>
+        <span style="color:#cbd5e1;"> → <b id="orderDestName">Apartments</b></span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="orderWarmthText" style="color:#4ade80;font-weight:800;">100% Hot</span>
+        <span id="orderTimerText" style="color:#fbbf24;font-weight:800;">65s</span>
+        <button id="cancelOrderBtn" type="button" style="background:none;border:none;color:#f87171;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2.5D Open-World Town, Train & Cabin Viewport -->
+  <div class="viewport-wrap">
+    <canvas id="sceneCanvas" width="840" height="460"></canvas>
+    <div id="flashOverlay" class="flash-overlay"></div>
+
+    <div class="speed-bubble">
+      <span id="speedBadge">ON FOOT • TOWN</span>
+    </div>
+
+    <div class="banner-pill">
+      <span id="stationBannerText">Explore Town or Wait at Central Station</span>
+    </div>
+
+    <div class="top-right-btns">
+      <button id="skyThemeBtn" type="button" class="circle-btn" title="Cycle Time of Day">🌇</button>
+      <button id="muteBtn" type="button" class="circle-btn" title="Toggle Audio">🔇</button>
+      <button id="pauseBtn" type="button" class="circle-btn" title="Pause">⏸</button>
+    </div>
+
+    <button id="worldInteractBtn" type="button" class="world-interact-btn">Enter Building [E]</button>
+
+    <!-- Skill-Based Climb Timing Minigame Overlay -->
+    <div id="climbMinigameOverlay" class="climb-mg-overlay">
+      <div id="mgTitleText" class="mg-title">🎯 GRAB TIMING! Tap in Green Zone</div>
+      <div class="mg-track">
+        <div id="mgGreenZone" class="mg-zone" style="left:36%;width:28%;"></div>
+        <div id="mgCursor" class="mg-cursor" style="left:10%;"></div>
+      </div>
+      <button id="mgGrabBtn" type="button" class="mg-grab-btn">✊ GRAB NOW! [SPACE]</button>
+    </div>
+
+    <!-- Easy Cop Escape Sprint Minigame Overlay -->
+    <div id="copEscapeOverlay" class="cop-escape-overlay">
+      <div class="escape-title">🚨 TRANSIT COP SPOTTED YOU!</div>
+      <div id="escapeSubText" class="escape-sub">Mash [SPACE] or Tap RUN to kick open the exit! (5.5s)</div>
+      <div class="escape-track">
+        <div id="escapeProgressFill" class="escape-fill"></div>
+      </div>
+      <button id="sprintMashBtn" type="button" class="sprint-mash-btn">🏃 RUN & ESCAPE! [SPACE]</button>
+    </div>
+
+    <!-- Hand-Drawn Graffiti Spray Studio Overlay -->
+    <div id="graffitiStudioOverlay" class="graffiti-studio-overlay">
+      <div class="gs-header">
+        <span id="gsTargetLabel" style="color:#4ade80;">🎨 HAND-SPRAY TRAIN CARRIAGE</span>
+        <span id="gsStatsLabel" style="color:#fbbf24;">Paint: 0% • Guard: 18.0s</span>
+      </div>
+      <div class="gs-canvas-wrap">
+        <canvas id="graffitiCanvas" width="620" height="210"></canvas>
+      </div>
+      <div class="gs-palette-row">
+        <div id="gsColors" class="gs-colors"></div>
+        <div id="gsCaps" class="gs-caps">
+          <button type="button" class="gs-cap-btn" data-cap="skinny">Skinny</button>
+          <button type="button" class="gs-cap-btn active" data-cap="stock">Stock</button>
+          <button type="button" class="gs-cap-btn" data-cap="fat">Fat</button>
+          <button type="button" class="gs-cap-btn" data-cap="chisel">Chisel</button>
+        </div>
+      </div>
+      <div class="gs-actions">
+        <button id="gsUndoBtn" type="button" class="gs-btn undo">↩ Undo</button>
+        <button id="gsClearBtn" type="button" class="gs-btn clear">🗑 Clear</button>
+        <button id="gsFinishBtn" type="button" class="gs-btn finish">✅ Finish & Tag [Enter]</button>
+      </div>
+    </div>
+
+    <!-- Stamina / Grip Meter -->
+    <div id="gripHud" class="grip-hud">
+      <div class="grip-row">
+        <span id="gripLabel">⚡ Stamina</span>
+        <span id="gripText">100%</span>
+      </div>
+      <div class="grip-bar-bg">
+        <div id="gripBar" class="grip-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Analog + Digital Speedometer -->
+    <div class="speedo-box">
+      <canvas id="speedometerCanvas" width="120" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- Live Telemetry Readouts -->
+  <section class="telemetry-grid">
+    <div class="tele-item">
+      <span class="tele-label">Rider / Moped</span>
+      <span id="statRiderSpeed" class="tele-val">0 km/h</span>
+    </div>
+    <div class="tele-item">
+      <span class="tele-label">Train / Zone</span>
+      <span id="statTrainSpeed" class="tele-val">Town Dist.</span>
+    </div>
+    <div class="tele-item">
+      <span class="tele-label">Status</span>
+      <span id="statReaction" class="tele-val" style="font-size:11.5px;">Walking in Town</span>
+    </div>
+  </section>
+
+  <!-- Movement / Throttle / Jump & Steal Controls -->
+  <section class="drive-controls">
+    <button id="brakeBtn" type="button" class="pedal-btn brake">◀ Left / Brake [A]</button>
+    <button id="gasBtn" type="button" class="pedal-btn gas">▶ Right / Gas [D]</button>
+    <button id="jumpActionBtn" type="button" class="pedal-btn jump">⬆ Jump / Sprint [Space]</button>
+  </section>
+
+  <!-- 6-Button Primary Action Bar -->
+  <section class="action-grid">
+    <button id="mopedToggleBtn" type="button" class="act-btn moped">
+      <span class="act-title" style="color:#fdba74;">🏍️ Babetta</span>
+      <span id="mopedBtnSub" class="act-sub">Mount [M]</span>
+    </button>
+    <button id="climbUpBtn" type="button" class="act-btn">
+      <span class="act-title" style="color:#60a5fa;">▲ Climb</span>
+      <span id="climbStageText" class="act-sub">Train Grab</span>
+    </button>
+    <button id="climbDownBtn" type="button" class="act-btn">
+      <span class="act-title">▼ Down</span>
+      <span id="climbDownSub" class="act-sub">Dismount</span>
+    </button>
+    <button id="sprayActionBtn" type="button" class="act-btn spray">
+      <span class="act-title" style="color:#4ade80;">🎨 Spray</span>
+      <span class="act-sub">Tag [G]</span>
+    </button>
+    <button id="flareBtn" type="button" class="act-btn flare">
+      <span class="act-title" style="color:#fda4af;">🧨 Flare</span>
+      <span class="act-sub">Launch [F]</span>
+    </button>
+    <button id="selfieBtn" type="button" class="act-btn selfie">
+      <span class="act-title" style="color:#bfdbfe;">📸 Selfie</span>
+      <span class="act-sub">Snap [C]</span>
+    </button>
+  </section>
+
+  <!-- 5 Navigation Tabs -->
+  <nav class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab="town">🏘️ Town</button>
+    <button type="button" class="tab-btn" data-tab="courier">🥡 Delivery</button>
+    <button type="button" class="tab-btn" data-tab="garage">🔧 Babetta</button>
+    <button type="button" class="tab-btn" data-tab="graffiti">🎨 Graffiti</button>
+    <button type="button" class="tab-btn" data-tab="gear">⚙️ Gear</button>
+  </nav>
+
+  <!-- TAB 1: TOWN & STATION HUB -->
+  <section id="tab-town" class="tab-panel active">
+    <div class="arrival-board">
+      <div>
+        <div class="board-lbl">Central Station Rail Board</div>
+        <div id="nextTrainName" class="board-train">Mystery Train — Use Binoculars</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="board-lbl">Arrives In</div>
+        <div id="arrivalCountdown" class="board-timer">11.0s</div>
+      </div>
+    </div>
+
+    <div class="section-lbl">
+      <span>🏘️ Town & Station Quick Actions</span>
+      <span id="zoneLocationTag" style="color:#34d399;">Pezinok Town</span>
+    </div>
+    <div class="activities-grid">
+      <button id="actBuskBtn" type="button" class="mini-card-btn">
+        <div style="font-size:11px;font-weight:800;color:#6ee7b7;">🎸 Street Busk (-6s)</div>
+        <div style="font-size:9.5px;color:#94a3b8;">Play music for +55 to +110 ₽</div>
+      </button>
+      <button id="actSnackBtn" type="button" class="mini-card-btn">
+        <div style="font-size:11px;font-weight:800;color:#fbbf24;">🥟 Diner Meal 45₽ (-7s)</div>
+        <div style="font-size:9.5px;color:#94a3b8;">100% Stamina + Wider Grab Zone</div>
+      </button>
+      <button id="actSpotBtn" type="button" class="mini-card-btn">
+        <div style="font-size:11px;font-weight:800;color:#38bdf8;">🔭 Rail Scanner (-8s)</div>
+        <div style="font-size:9.5px;color:#94a3b8;">Spot & boost Express/Tsar odds</div>
+      </button>
+      <button id="actWarpStationBtn" type="button" class="mini-card-btn">
+        <div style="font-size:11px;font-weight:800;color:#c084fc;">🚉 Walk to Station</div>
+        <div style="font-size:9.5px;color:#94a3b8;">Head straight to Platform 1</div>
+      </button>
+    </div>
+
+    <div id="cabinControlsPanel" style="display:none;background:#13161f;padding:8px;border-radius:11px;border:1px solid #facc15;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;font-weight:800;color:#fde047;">🕵️ Inside Train Cabin — Steal Loot [Space]</span>
+        <button id="exitCabinBtn" type="button" style="background:#ef4444;color:#fff;border:none;border-radius:7px;padding:4px 8px;font-size:10px;font-weight:800;cursor:pointer;">Exit to Roof</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FOOD DELIVERY COURIER -->
+  <section id="tab-courier" class="tab-panel">
+    <div class="section-lbl">
+      <span>🥡 Town & Rail Express Delivery Board</span>
+      <button id="refreshOrdersBtn" type="button" style="background:none;border:none;color:#60a5fa;font-size:10.5px;font-weight:800;cursor:pointer;">↻ New Orders</button>
+    </div>
+    <div id="ordersList" class="orders-list"></div>
+
+    <div class="section-lbl" style="margin-top:2px;"><span>🎒 Thermal Bag & Delivery Upgrades</span></div>
+    <div class="bag-grid">
+      <button id="upgBagBtn" type="button" class="mini-card-btn" style="text-align:center;">
+        <div id="bagLevelLabel" style="font-size:10px;font-weight:800;color:#fb923c;">Thermal Bag Lv1</div>
+        <div id="bagCostLabel" style="font-size:10px;color:#fbbf24;font-weight:700;">120 ₽</div>
+      </button>
+      <button id="upgHeaterBtn" type="button" class="mini-card-btn" style="text-align:center;">
+        <div id="heaterLevelLabel" style="font-size:10px;font-weight:800;color:#f87171;">12V Box Lv0</div>
+        <div id="heaterCostLabel" style="font-size:10px;color:#fbbf24;font-weight:700;">180 ₽</div>
+      </button>
+      <button id="upgRackBtn" type="button" class="mini-card-btn" style="text-align:center;">
+        <div id="rackLevelLabel" style="font-size:10px;font-weight:800;color:#34d399;">Cargo Rack Lv0</div>
+        <div id="rackCostLabel" style="font-size:10px;color:#fbbf24;font-weight:700;">150 ₽</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- TAB 3: JAWA BABETTA 210 2-STROKE TUNING GARAGE -->
+  <section id="tab-garage" class="tab-panel">
+    <div class="specs-bar">
+      <div>
+        <div class="board-lbl">Top Speed</div>
+        <div id="specTopSpeed" style="font-size:12.5px;font-weight:800;color:#fb923c;">48 km/h</div>
+      </div>
+      <div>
+        <div class="board-lbl">Output</div>
+        <div id="specHp" style="font-size:12.5px;font-weight:800;color:#38bdf8;">2.4 HP</div>
+      </div>
+      <div>
+        <div class="board-lbl">0–60 km/h</div>
+        <div id="specAccel" style="font-size:12.5px;font-weight:800;color:#34d399;">7.4 s</div>
+      </div>
+    </div>
+
+    <div class="color-row">
+      <span style="font-size:10.5px;font-weight:700;color:#cbd5e1;">🎨 Babetta Frame Paint</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="swatch-btn active" data-color="#dc2626" style="background:#dc2626;" title="Jawa Red"></button>
+        <button type="button" class="swatch-btn" data-color="#ea580c" style="background:#ea580c;" title="Sunset Orange"></button>
+        <button type="button" class="swatch-btn" data-color="#2563eb" style="background:#2563eb;" title="Cobalt Blue"></button>
+        <button type="button" class="swatch-btn" data-color="#16a34a" style="background:#16a34a;" title="Forest Green"></button>
+        <button type="button" class="swatch-btn" data-color="#eab308" style="background:#eab308;" title="Chrome Gold"></button>
+      </div>
+    </div>
+
+    <div id="tuningGrid" class="tuning-grid"></div>
+  </section>
+
+  <!-- TAB 4: GRAFFITI PIECEBOOK, SPRAY CANS & NOZZLE CAPS -->
+  <section id="tab-graffiti" class="tab-panel">
+    <div class="section-lbl">
+      <span>🎨 Spray Cans & Cap Packs (Underground Kiosk)</span>
+      <span id="streetCredBadge" style="color:#4ade80;">Street Cred: 0</span>
+    </div>
+    <div class="gear-grid">
+      <button id="buyCansBtn" type="button" class="mini-card-btn">
+        <div style="font-size:10.5px;font-weight:800;color:#4ade80;">+2 Loop Spray Cans</div>
+        <div style="font-size:10px;color:#fbbf24;font-weight:700;">45 ₽</div>
+      </button>
+      <button id="buyCapPackBtn" type="button" class="mini-card-btn">
+        <div id="capPackLabel" style="font-size:10.5px;font-weight:800;color:#38bdf8;">Pro Cap Pack</div>
+        <div id="capPackCost" style="font-size:10px;color:#fbbf24;font-weight:700;">120 ₽</div>
+      </button>
+      <button id="openSprayTabBtn" type="button" class="mini-card-btn">
+        <div style="font-size:10.5px;font-weight:800;color:#f472b6;">🎨 Open Spray [G]</div>
+        <div style="font-size:9px;color:#94a3b8;">Tag Train or Town Wall</div>
+      </button>
+    </div>
+    <div style="font-size:10px;color:#94a3b8;line-height:1.35;">
+      Stand beside a stopped/slow train at the station, ride on the train roof/ladder, cruise alongside on your Babetta 210, or stand by the <b style="color:#4ade80;">Town Legal Wall (x=1470)</b> and press <b style="color:#f8fafc;">[G]</b> to hand-draw your own graffiti!
+    </div>
+    <div class="section-lbl">
+      <span>📖 Hand-Drawn Piecebook (<span id="pieceCount">0</span>)</span>
+      <button id="clearPiecesBtn" type="button" style="background:none;border:none;color:#94a3b8;font-size:10px;text-decoration:underline;cursor:pointer;">Clear</button>
+    </div>
+    <div id="piecebookStrip" class="gallery-strip">
+      <span style="font-size:10px;color:#64748b;">No pieces tagged yet. Press [G] near a train or town wall!</span>
+    </div>
+  </section>
+
+  <!-- TAB 5: GEAR, FLARES, TRAIN THROTTLE & SELFIE GALLERY -->
+  <section id="tab-gear" class="tab-panel">
+    <div class="gear-grid">
+      <button id="buyRedFlareBtn" type="button" class="mini-card-btn">
+        <div style="font-size:10.5px;font-weight:800;color:#fb7185;">Red Flare</div>
+        <div style="font-size:10px;color:#fbbf24;font-weight:700;">60 ₽</div>
+      </button>
+      <button id="buyGoldFlareBtn" type="button" class="mini-card-btn">
+        <div style="font-size:10.5px;font-weight:800;color:#fbbf24;">Gold Sparkler</div>
+        <div style="font-size:10px;color:#fbbf24;font-weight:700;">130 ₽</div>
+      </button>
+      <button id="buyChalkBtn" type="button" class="mini-card-btn">
+        <div id="chalkLabel" style="font-size:10.5px;font-weight:800;color:#34d399;">Grip Gloves Lv1</div>
+        <div id="chalkCost" style="font-size:10px;color:#fbbf24;font-weight:700;">150 ₽</div>
+      </button>
+    </div>
+
+    <div class="toggles-grid">
+      <div class="toggle-pill">
+        <span>Aviator Shades</span>
+        <button id="aviatorToggle" type="button" class="switch-btn" aria-label="Aviator Shades">
+          <span class="switch-knob"></span>
+        </button>
+      </div>
+      <div class="toggle-pill">
+        <span>Selfie Phone</span>
+        <button id="phoneToggle" type="button" class="switch-btn on" aria-label="Selfie Phone">
+          <span class="switch-knob"></span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-lbl" style="margin-bottom:5px;">
+        <span>📸 Selfie Gallery (<span id="selfieCount">0</span>)</span>
+        <button id="clearGalleryBtn" type="button" style="background:none;border:none;color:#94a3b8;font-size:10px;text-decoration:underline;cursor:pointer;">Clear</button>
+      </div>
+      <div id="galleryStrip" class="gallery-strip">
+        <span style="font-size:10px;color:#64748b;">No selfies yet. Tap 📸 Selfie [C] anytime!</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function() {
+  "use strict";
+
+  const errorBanner = document.getElementById("errorBanner");
+  function showError(msg) {
+    if (errorBanner) {
+      errorBanner.style.display = "block";
+      errorBanner.textContent = "Notice: " + msg;
+    }
+  }
+
+  function drawRoundRect(c, x, y, w, h, r, fillStyle, strokeStyle) {
+    const radius = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+    c.beginPath();
+    c.moveTo(x + radius, y);
+    c.lineTo(x + w - radius, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + radius);
+    c.lineTo(x + w, y + h - radius);
+    c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    c.lineTo(x + radius, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - radius);
+    c.lineTo(x, y + radius);
+    c.quadraticCurveTo(x, y, x + radius, y);
+    c.closePath();
+    if (fillStyle) {
+      c.fillStyle = fillStyle;
+      c.fill();
+    }
+    if (strokeStyle) {
+      c.strokeStyle = strokeStyle;
+      c.stroke();
+    }
+  }
+
+  // =========================================================
+  // 1. PROCEDURAL WEB AUDIO ENGINE
+  // =========================================================
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = true;
+      this.lastBraap = 0;
+    }
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === "suspended") this.ctx.resume().catch(function() {});
+        return;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      } catch (e) {}
+    }
+    toggle() {
+      this.init();
+      this.muted = !this.muted;
+      const btn = document.getElementById("muteBtn");
+      if (btn) btn.textContent = this.muted ? "🔇" : "🔊";
+    }
+    tone(freq1, freq2, dur, type, vol) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq1, now);
+        if (freq2) osc.frequency.exponentialRampToValueAtTime(freq2, now + dur);
+        gain.gain.setValueAtTime(vol || 0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+    climb(up) { this.tone(up ? 280 : 420, up ? 480 : 210, 0.11, "sine", 0.09); }
+    chime() {
+      this.tone(523.25, 523.25, 0.22, "sine", 0.08);
+      setTimeout(() => this.tone(659.25, 659.25, 0.28, "sine", 0.08), 110);
+    }
+    shutter() { this.tone(1200, 190, 0.07, "square", 0.11); }
+    flare() { this.tone(210, 1320, 0.42, "sawtooth", 0.11); }
+    coin() {
+      this.tone(987, 987, 0.12, "sine", 0.09);
+      setTimeout(() => this.tone(1318, 1318, 0.18, "sine", 0.09), 70);
+    }
+    siren() {
+      this.tone(680, 920, 0.18, "sawtooth", 0.1);
+      setTimeout(() => this.tone(920, 680, 0.18, "sawtooth", 0.1), 190);
+    }
+    wipeout() { this.tone(360, 55, 0.45, "triangle", 0.15); }
+    spray() { this.tone(920, 1450, 0.045, "sawtooth", 0.025); }
+    braap(rpmRatio) {
+      if (this.muted || !this.ctx) return;
+      const now = performance.now();
+      if (now - this.lastBraap < 90) return;
+      this.lastBraap = now;
+      const freq = 58 + rpmRatio * 135;
+      this.tone(freq, freq * 1.12, 0.08, "sawtooth", 0.038);
+    }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================
+  // 2. BABETTA 210 2-STROKE TUNING CATALOG
+  // =========================================================
+  const TUNING_PARTS = [
+    {
+      key: "cylinder",
+      title: "Cylinder Kit",
+      levels: [
+        { name: "Stock 50cc Cast Iron", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Ported 50cc Sport", cost: 130, speed: 12, hp: 1.1, accel: 0.25 },
+        { name: "60cc Big Bore Kit", cost: 270, speed: 25, hp: 2.3, accel: 0.50 },
+        { name: "70cc Nikasil Race", cost: 490, speed: 40, hp: 3.9, accel: 0.80 }
+      ]
+    },
+    {
+      key: "carb",
+      title: "Carburetor",
+      levels: [
+        { name: "Stock Jikov 2912 DC", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Dellorto SHA 15.15", cost: 110, speed: 7, hp: 0.6, accel: 0.25 },
+        { name: "Dellorto PHBG 19mm", cost: 240, speed: 14, hp: 1.3, accel: 0.48 },
+        { name: "Mikuni VM22 Flatside", cost: 410, speed: 21, hp: 2.0, accel: 0.72 }
+      ]
+    },
+    {
+      key: "exhaust",
+      title: "Exhaust Pipe",
+      levels: [
+        { name: "Stock Cigar Muffler", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Hikone Sport Chamber", cost: 150, speed: 9, hp: 0.9, accel: 0.30 },
+        { name: "Tuned Expansion Pipe", cost: 330, speed: 18, hp: 1.8, accel: 0.58 }
+      ]
+    },
+    {
+      key: "clutch",
+      title: "2-Speed Auto Clutch",
+      levels: [
+        { name: "Stock 2-Speed Shoes", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Kevlar Lightened Shoes", cost: 120, speed: 3, hp: 0.2, accel: 0.45 },
+        { name: "High-Stall Race Clutch", cost: 260, speed: 6, hp: 0.4, accel: 0.85 }
+      ]
+    },
+    {
+      key: "sprocket",
+      title: "Sprocket Ratio",
+      levels: [
+        { name: "Stock 13T / 51T", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Tall 14T / 47T", cost: 95, speed: 8, hp: 0, accel: -0.05 },
+        { name: "Speed 15T / 44T", cost: 195, speed: 15, hp: 0, accel: -0.10 }
+      ]
+    },
+    {
+      key: "ignition",
+      title: "Ignition & Filter",
+      levels: [
+        { name: "Stock Thyristor + Airbox", cost: 0, speed: 0, hp: 0, accel: 0 },
+        { name: "Vape CDI + Foam Pod", cost: 165, speed: 8, hp: 0.7, accel: 0.32 },
+        { name: "Race CDI + Velocity Stack", cost: 340, speed: 15, hp: 1.4, accel: 0.62 }
+      ]
+    }
+  ];
+
+  // =========================================================
+  // 3. TRAINS, STATIONS & TOWN BUILDINGS
+  // =========================================================
+  const TRAINS = [
+    {
+      id: "elektrichka",
+      name: "Elektrichka ED4M",
+      chance: 0.35,
+      maxSpeed: 118,
+      cruiseSpeed: 84,
+      lootMult: 1.0,
+      gripDrainMult: 0.65,
+      bodyTop: "#e2e8f0",
+      bodyStripe: "#16a34a",
+      accent: "#facc15",
+      noseStyle: "boxy",
+      rarity: "35% Commuter"
+    },
+    {
+      id: "lastochka",
+      name: "Lastochka Express",
+      chance: 0.28,
+      maxSpeed: 155,
+      cruiseSpeed: 124,
+      lootMult: 1.4,
+      gripDrainMult: 0.85,
+      bodyTop: "#f1f5f9",
+      bodyStripe: "#dc2626",
+      accent: "#64748b",
+      noseStyle: "sloped",
+      rarity: "28% Regional"
+    },
+    {
+      id: "freight",
+      name: "VL80 Freight Cargo",
+      chance: 0.17,
+      maxSpeed: 88,
+      cruiseSpeed: 64,
+      lootMult: 1.6,
+      gripDrainMult: 1.1,
+      bodyTop: "#365314",
+      bodyStripe: "#9a3412",
+      accent: "#d97706",
+      noseStyle: "freight",
+      rarity: "17% Cargo"
+    },
+    {
+      id: "sapsan",
+      name: "Sapsan Bullet",
+      chance: 0.14,
+      maxSpeed: 320,
+      cruiseSpeed: 215,
+      lootMult: 2.3,
+      gripDrainMult: 1.35,
+      bodyTop: "#ffffff",
+      bodyStripe: "#dc2626",
+      accent: "#94a3b8",
+      noseStyle: "bullet",
+      rarity: "14% Bullet"
+    },
+    {
+      id: "golden",
+      name: "Golden Tsar Express",
+      chance: 0.06,
+      maxSpeed: 140,
+      cruiseSpeed: 110,
+      lootMult: 3.5,
+      gripDrainMult: 0.75,
+      bodyTop: "#1c1917",
+      bodyStripe: "#eab308",
+      accent: "#fef08a",
+      noseStyle: "steam",
+      rarity: "6% Jackpot"
+    }
+  ];
+
+  // World X coordinates:
+  // 0 .. 1700 = Pezinok Town District
+  // 1700 .. 2500 = Central Rail Station (Platform 1)
+  // 2500 .. 16000 = Intercity Rail Corridor & Trackside Road
+  const TOWN_BUILDINGS = [
+    { id: "apartments", x: 340, w: 230, h: 195, title: "🏢 Residential Block", sub: "Local Delivery & Busking", color: "#334155", accent: "#fbbf24" },
+    { id: "diner", x: 740, w: 210, h: 140, title: "🥟 Pelmeni & Shawarma", sub: "Pickup Food Orders & Eat", color: "#7c2d12", accent: "#fb923c" },
+    { id: "garage", x: 1120, w: 225, h: 150, title: "🔧 2-Stroke Moto Garage", sub: "Tune Babetta 210", color: "#1e3a8a", accent: "#38bdf8" },
+    { id: "kiosk", x: 1470, w: 170, h: 120, title: "🎨 Underground Kiosk", sub: "Spray Cans [G] & Flares", color: "#4c1d95", accent: "#4ade80" }
+  ];
+
+  const DESTINATIONS = [
+    { id: "apartments", name: "Town Apartments", worldX: 340, isTown: true },
+    { id: "station", name: "Central Station", worldX: 2100, isTown: true },
+    { id: "tver", name: "Tver Junction", worldX: 5200, isTown: false },
+    { id: "bologoye", name: "Bologoye Depot", worldX: 8800, isTown: false },
+    { id: "spb", name: "Saint Petersburg", worldX: 12600, isTown: false }
+  ];
+
+  const FOOD_ITEMS = [
+    { food: "🥟 Hot Pelmeni & Kvass", basePay: 145, time: 75 },
+    { food: "🌯 Double Shawarma Combo", basePay: 190, time: 80 },
+    { food: "🥐 Chebureki & Sweet Tea", basePay: 165, time: 72 },
+    { food: "🍲 Borscht Thermos Meal", basePay: 230, time: 88 },
+    { food: "🍱 VIP Tsar Caviar Feast", basePay: 360, time: 95 }
+  ];
+
+  function rollTrain(boostRare) {
+    let r = Math.random();
+    if (boostRare) r = 0.56 + Math.random() * 0.44;
+    let sum = 0;
+    for (let i = 0; i < TRAINS.length; i++) {
+      sum += TRAINS[i].chance;
+      if (r <= sum) return TRAINS[i];
+    }
+    return TRAINS[0];
+  }
+
+  // =========================================================
+  // 4. SIMULATION STATE & CANVAS CONTEXTS
+  // =========================================================
+  const W = 840;
+  const H = 460;
+  const sceneCanvas = document.getElementById("sceneCanvas");
+  const ctx = sceneCanvas.getContext("2d");
+  const speedoCanvas = document.getElementById("speedometerCanvas");
+  const sCtx = speedoCanvas.getContext("2d");
+  const graffitiCanvas = document.getElementById("graffitiCanvas");
+  const gCtx = graffitiCanvas.getContext("2d");
+
+  const GRAFFITI_COLORS = [
+    { name: "Chrome", hex: "#e2e8f0" },
+    { name: "Black", hex: "#09090b" },
+    { name: "Neon Green", hex: "#22c55e" },
+    { name: "Crimson", hex: "#ef4444" },
+    { name: "Cyan", hex: "#06b6d4" },
+    { name: "Gold", hex: "#facc15" },
+    { name: "Magenta", hex: "#ec4899" },
+    { name: "White", hex: "#ffffff" },
+    { name: "Purple", hex: "#a855f7" },
+    { name: "Orange", hex: "#f97316" }
+  ];
+
+  const trainArtLayers = {};
+  const townWallArtCanvas = document.createElement("canvas");
+  townWallArtCanvas.width = 620;
+  townWallArtCanvas.height = 210;
+  const townWallArtCtx = townWallArtCanvas.getContext("2d");
+
+  const paintLayerCanvas = document.createElement("canvas");
+  paintLayerCanvas.width = 620;
+  paintLayerCanvas.height = 210;
+  const paintLayerCtx = paintLayerCanvas.getContext("2d");
+
+  const SKY_THEMES = [
+    { name: "Golden Dusk", top: "#1e1b4b", mid: "#9a3412", bot: "#fdba74", farHill: "#312e43", nearHill: "#1f2433", sunColor: "#fef08a", sunY: 135, lampsOn: true },
+    { name: "Clear Morning", top: "#3b82f6", mid: "#93c5fd", bot: "#e0f2fe", farHill: "#94b49f", nearHill: "#769f86", sunColor: "#fffbeb", sunY: 75, lampsOn: false },
+    { name: "Cyber Night", top: "#06080f", mid: "#0f172a", bot: "#1e293b", farHill: "#090d16", nearHill: "#0f1522", sunColor: "#e2e8f0", sunY: 68, lampsOn: true }
+  ];
+
+  const state = {
+    skyIdx: 0,
+    paused: false,
+    time: 0,
+    aviator: false,
+    phone: true,
+
+    // Rider mode: "foot" | "babetta" | "ladder" | "roof" | "cabin"
+    riderMode: "foot",
+    worldX: 820,
+    cameraX: 400,
+    facing: 1,
+    walkCycle: 0,
+    stamina: 100,
+    chalkLevel: 1,
+    snackBuffTimer: 0,
+
+    // Controls held
+    leftHeld: false,
+    rightHeld: false,
+    sprintHeld: false,
+
+    // Physical Babetta 210
+    babettaWorldX: 900,
+    babettaSpeed: 0,
+    babettaWheelAngle: 0,
+    babettaWheelieAngle: 0,
+    babettaColor: "#dc2626",
+    tuning: {
+      cylinder: 0,
+      carb: 0,
+      exhaust: 0,
+      clutch: 0,
+      sprocket: 0,
+      ignition: 0
+    },
+
+    // Jump & Ragdoll Fly-off
+    jumpY: 0,
+    jumpVy: 0,
+    flyingOff: false,
+    flyX: 0,
+    flyY: 0,
+    flyVx: 0,
+    flyVy: 0,
+    flyRot: 0,
+    flyRotV: 0,
+    recoverTimer: 0,
+
+    // Train schedule & world coordinates
+    trainPhase: "none",
+    currentTrain: null,
+    upcomingTrain: rollTrain(false),
+    trainScanned: false,
+    nextTrainTimer: 11.0,
+    boardingTimer: 0,
+    trainWorldX: 1200,
+    trainWorldSpeed: 0,
+    trainWheelAngle: 0,
+
+    // Climb Timing Minigame
+    climbMinigame: {
+      active: false,
+      targetMode: "ladder",
+      cursor: 0.1,
+      dir: 1,
+      speed: 1.45,
+      zoneStart: 0.36,
+      zoneWidth: 0.28
+    },
+
+    // Train Interior Cabin & Heist + Cop Escape Minigame
+    cabin: {
+      playerX: 110,
+      copX: 640,
+      copDir: -1,
+      alert: 0,
+      stolenCash: 0,
+      escapeActive: false,
+      escapeProgress: 0,
+      escapeTimer: 5.5,
+      lootSpots: []
+    },
+
+    // Economy, Food Delivery & Flares
+    rubles: 150,
+    bagLevel: 1,
+    heaterLevel: 0,
+    rackLevel: 0,
+    availableOrders: [],
+    activeOrder: null,
+    flares: [
+      { type: "red", color: "#ff2a55" },
+      { type: "red", color: "#ff2a55" }
+    ],
+    sprayCans: 2,
+    proCapsUnlocked: false,
+    streetCred: 0,
+    graffitiPieces: [],
+    graffitiStudio: {
+      active: false,
+      targetType: "train",
+      trainObj: null,
+      color: "#22c55e",
+      cap: "stock",
+      drawing: false,
+      lastX: 0,
+      lastY: 0,
+      guardTimer: 18.0,
+      usedColors: {},
+      undoStack: [],
+      strokePoints: 0
+    },
+    activeFlares: [],
+    particles: [],
+    skyGlowAlpha: 0,
+    skyGlowColor: "#ff2a55",
+
+    // Living Town NPCs & Cats
+    npcs: [
+      { x: 460, dir: 1, speed: 34, jacket: "#3b82f6", hair: "#facc15", step: 0 },
+      { x: 1020, dir: -1, speed: 28, jacket: "#ec4899", hair: "#1e293b", step: 2 },
+      { x: 1580, dir: 1, speed: 40, jacket: "#10b981", hair: "#78350f", step: 4 }
+    ],
+    cats: [
+      { x: 650, dir: 1, color: "#f97316", step: 0 },
+      { x: 1380, dir: -1, color: "#1e293b", step: 3 }
+    ],
+
+    statusMsg: "",
+    statusTimer: 0,
+    selfieTimer: 0,
+    selfies: [],
+    windLines: []
+  };
+
+  for (let i = 0; i < 16; i++) {
+    state.windLines.push({
+      x: Math.random() * W,
+      y: 30 + Math.random() * 290,
+      len: 40 + Math.random() * 90,
+      alpha: 0.16 + Math.random() * 0.24
+    });
+  }
+
+  function getBabettaSpecs() {
+    let topSpeed = 48;
+    let hp = 2.4;
+    let accelFactor = 1.0;
+    TUNING_PARTS.forEach(function(part) {
+      const lvl = part.levels[state.tuning[part.key]];
+      topSpeed += lvl.speed;
+      hp += lvl.hp;
+      accelFactor += lvl.accel;
+    });
+    const zeroToSixty = Math.max(2.1, 7.6 / accelFactor);
+    return {
+      topSpeed: Math.round(topSpeed),
+      hp: hp.toFixed(1),
+      accelFactor: accelFactor,
+      zeroToSixty: zeroToSixty.toFixed(1)
+    };
+  }
+
+  // =========================================================
+  // 5. DOM REFERENCES & TAB NAVIGATION
+  // =========================================================
+  const el = {
+    routeTitle: document.getElementById("routeTitle"),
+    stationHud: document.getElementById("stationHud"),
+    routeProgress: document.getElementById("routeProgress"),
+    walletDisplay: document.getElementById("walletDisplay"),
+    heistLootBadge: document.getElementById("heistLootBadge"),
+    babettaTopBadge: document.getElementById("babettaTopBadge"),
+    activeTrainTag: document.getElementById("activeTrainTag"),
+    sprayCanDisplay: document.getElementById("sprayCanDisplay"),
+    flareCountDisplay: document.getElementById("flareCountDisplay"),
+    activeOrderStrip: document.getElementById("activeOrderStrip"),
+    orderFoodName: document.getElementById("orderFoodName"),
+    orderDestName: document.getElementById("orderDestName"),
+    orderWarmthText: document.getElementById("orderWarmthText"),
+    orderTimerText: document.getElementById("orderTimerText"),
+    speedBadge: document.getElementById("speedBadge"),
+    stationBannerText: document.getElementById("stationBannerText"),
+    worldInteractBtn: document.getElementById("worldInteractBtn"),
+    climbMinigameOverlay: document.getElementById("climbMinigameOverlay"),
+    mgTitleText: document.getElementById("mgTitleText"),
+    mgGreenZone: document.getElementById("mgGreenZone"),
+    mgCursor: document.getElementById("mgCursor"),
+    copEscapeOverlay: document.getElementById("copEscapeOverlay"),
+    escapeSubText: document.getElementById("escapeSubText"),
+    escapeProgressFill: document.getElementById("escapeProgressFill"),
+    gripHud: document.getElementById("gripHud"),
+    gripLabel: document.getElementById("gripLabel"),
+    gripText: document.getElementById("gripText"),
+    gripBar: document.getElementById("gripBar"),
+    statRiderSpeed: document.getElementById("statRiderSpeed"),
+    statTrainSpeed: document.getElementById("statTrainSpeed"),
+    statReaction: document.getElementById("statReaction"),
+    brakeBtn: document.getElementById("brakeBtn"),
+    gasBtn: document.getElementById("gasBtn"),
+    jumpActionBtn: document.getElementById("jumpActionBtn"),
+    mopedToggleBtn: document.getElementById("mopedToggleBtn"),
+    mopedBtnSub: document.getElementById("mopedBtnSub"),
+    climbUpBtn: document.getElementById("climbUpBtn"),
+    climbDownBtn: document.getElementById("climbDownBtn"),
+    climbStageText: document.getElementById("climbStageText"),
+    climbDownSub: document.getElementById("climbDownSub"),
+    sprayActionBtn: document.getElementById("sprayActionBtn"),
+    flareBtn: document.getElementById("flareBtn"),
+    selfieBtn: document.getElementById("selfieBtn"),
+    graffitiStudioOverlay: document.getElementById("graffitiStudioOverlay"),
+    gsTargetLabel: document.getElementById("gsTargetLabel"),
+    gsStatsLabel: document.getElementById("gsStatsLabel"),
+    piecebookStrip: document.getElementById("piecebookStrip"),
+    pieceCount: document.getElementById("pieceCount"),
+    streetCredBadge: document.getElementById("streetCredBadge"),
+    cabinControlsPanel: document.getElementById("cabinControlsPanel"),
+    nextTrainName: document.getElementById("nextTrainName"),
+    arrivalCountdown: document.getElementById("arrivalCountdown"),
+    zoneLocationTag: document.getElementById("zoneLocationTag"),
+    ordersList: document.getElementById("ordersList"),
+    tuningGrid: document.getElementById("tuningGrid"),
+    specTopSpeed: document.getElementById("specTopSpeed"),
+    specHp: document.getElementById("specHp"),
+    specAccel: document.getElementById("specAccel"),
+    aviatorToggle: document.getElementById("aviatorToggle"),
+    phoneToggle: document.getElementById("phoneToggle"),
+    flashOverlay: document.getElementById("flashOverlay"),
+    galleryStrip: document.getElementById("galleryStrip"),
+    selfieCount: document.getElementById("selfieCount"),
+    chalkLabel: document.getElementById("chalkLabel"),
+    chalkCost: document.getElementById("chalkCost")
+  };
+
+  function setStatus(msg, dur) {
+    state.statusMsg = msg;
+    state.statusTimer = dur || 2.4;
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll(".tab-btn").forEach(function(b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === tabName);
+    });
+    document.querySelectorAll(".tab-panel").forEach(function(p) {
+      p.classList.toggle("active", p.id === "tab-" + tabName);
+    });
+  }
+
+  document.querySelectorAll(".tab-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      switchTab(btn.getAttribute("data-tab"));
+    });
+  });
+
+  function syncEconomyUI() {
+    el.walletDisplay.textContent = Math.floor(state.rubles);
+    el.flareCountDisplay.textContent = state.flares.length;
+    el.sprayCanDisplay.textContent = state.sprayCans;
+    el.streetCredBadge.textContent = "Street Cred: " + state.streetCred;
+    const capBtnLabel = document.getElementById("capPackLabel");
+    const capBtnCost = document.getElementById("capPackCost");
+    if (capBtnLabel && capBtnCost) {
+      capBtnLabel.textContent = state.proCapsUnlocked ? "Pro Caps Unlocked" : "Pro Cap Pack";
+      capBtnCost.textContent = state.proCapsUnlocked ? "OWNED" : "120 ₽";
+    }
+    const specs = getBabettaSpecs();
+    const ccLabel = state.tuning.cylinder === 3 ? "70cc" : (state.tuning.cylinder === 2 ? "60cc" : "50cc");
+    el.babettaTopBadge.textContent = "Babetta " + ccLabel + " (" + specs.topSpeed + " km/h)";
+    el.specTopSpeed.textContent = specs.topSpeed + " km/h";
+    el.specHp.textContent = specs.hp + " HP";
+    el.specAccel.textContent = specs.zeroToSixty + " s";
+
+    if (state.cabin.stolenCash > 0) {
+      el.heistLootBadge.style.display = "inline";
+      el.heistLootBadge.textContent = "💰 " + state.cabin.stolenCash + " ₽";
+    } else {
+      el.heistLootBadge.style.display = "none";
+    }
+
+    const chalkCost = state.chalkLevel * 150;
+    el.chalkLabel.textContent = "Grip Gloves Lv" + state.chalkLevel;
+    el.chalkCost.textContent = state.chalkLevel >= 5 ? "MAX" : chalkCost + " ₽";
+
+    document.getElementById("bagLevelLabel").textContent = "Thermal Bag Lv" + state.bagLevel;
+    document.getElementById("bagCostLabel").textContent = state.bagLevel >= 5 ? "MAX" : (state.bagLevel * 120) + " ₽";
+    document.getElementById("heaterLevelLabel").textContent = "12V Box Lv" + state.heaterLevel;
+    document.getElementById("heaterCostLabel").textContent = state.heaterLevel >= 4 ? "MAX" : ((state.heaterLevel + 1) * 180) + " ₽";
+    document.getElementById("rackLevelLabel").textContent = "Cargo Rack Lv" + state.rackLevel;
+    document.getElementById("rackCostLabel").textContent = state.rackLevel >= 4 ? "MAX" : ((state.rackLevel + 1) * 150) + " ₽";
+  }
+
+  function syncRiderUI() {
+    el.cabinControlsPanel.style.display = state.riderMode === "cabin" ? "block" : "none";
+    if (state.riderMode === "foot") {
+      el.mopedBtnSub.textContent = "Mount [M]";
+      el.climbStageText.textContent = "Grab Train";
+      el.climbDownSub.textContent = "On Foot";
+      el.jumpActionBtn.textContent = "⬆ Jump / Sprint [Space]";
+      el.gripLabel.textContent = "⚡ Run Stamina";
+    } else if (state.riderMode === "babetta") {
+      el.mopedBtnSub.textContent = "Park [M]";
+      el.climbStageText.textContent = "Leap Train";
+      el.climbDownSub.textContent = "Dismount";
+      el.jumpActionBtn.textContent = "🏍️ Wheelie [Space]";
+      el.gripLabel.textContent = "⛽ Engine Rev";
+    } else if (state.riderMode === "ladder") {
+      el.mopedBtnSub.textContent = "On Train";
+      el.climbStageText.textContent = "To Roof";
+      el.climbDownSub.textContent = "Enter Cabin";
+      el.jumpActionBtn.textContent = "🚪 Rob Cabin [Space]";
+      el.gripLabel.textContent = "🧤 Paw Grip";
+    } else if (state.riderMode === "roof") {
+      el.mopedBtnSub.textContent = "On Train";
+      el.climbStageText.textContent = "On Roof";
+      el.climbDownSub.textContent = "Enter Cabin";
+      el.jumpActionBtn.textContent = "🚪 Rob Cabin [Space]";
+      el.gripLabel.textContent = "🧤 Paw Grip";
+    } else if (state.riderMode === "cabin") {
+      el.mopedBtnSub.textContent = "In Cabin";
+      el.climbStageText.textContent = "To Roof";
+      el.climbDownSub.textContent = "Exit Cabin";
+      el.jumpActionBtn.textContent = "💰 Steal Loot [Space]";
+      el.gripLabel.textContent = "🚨 Cop Alert";
+    }
+  }
+
+  // =========================================================
+  // 6. FOOD DELIVERY ORDERS SYSTEM
+  // =========================================================
+  function generateOrders() {
+    state.availableOrders = [];
+    for (let i = 0; i < 3; i++) {
+      const item = FOOD_ITEMS[Math.floor(Math.random() * FOOD_ITEMS.length)];
+      const dest = DESTINATIONS[Math.floor(Math.random() * DESTINATIONS.length)];
+      const bonus = dest.isTown ? 0 : Math.round((dest.worldX / 3000) * 65);
+      state.availableOrders.push({
+        id: "ord_" + Math.random().toString(36).slice(2, 7),
+        food: item.food,
+        dest: dest,
+        payout: item.basePay + bonus,
+        timeLimit: item.time
+      });
+    }
+    renderOrders();
+  }
+
+  function renderOrders() {
+    el.ordersList.innerHTML = "";
+    state.availableOrders.forEach(function(ord) {
+      const card = document.createElement("div");
+      card.className = "order-card";
+      const hasActive = Boolean(state.activeOrder);
+      card.innerHTML =
+        '<div>' +
+          '<div style="font-size:11px;font-weight:800;color:#f8fafc;">' + ord.food + '</div>' +
+          '<div style="font-size:10px;color:#94a3b8;">Drop-off: <b style="color:#60a5fa;">' + ord.dest.name + '</b> • ' + ord.timeLimit + 's</div>' +
+        '</div>' +
+        '<button type="button" class="order-accept-btn" ' + (hasActive ? "disabled" : "") + '>' +
+          (hasActive ? "Busy" : "+" + ord.payout + " ₽") +
+        '</button>';
+      card.querySelector("button").addEventListener("click", function() {
+        acceptOrder(ord);
+      });
+      el.ordersList.appendChild(card);
+    });
+  }
+
+  function acceptOrder(ord) {
+    sfx.init();
+    if (state.activeOrder) return;
+    state.activeOrder = {
+      food: ord.food,
+      dest: ord.dest,
+      payout: ord.payout,
+      timeLeft: ord.timeLimit,
+      warmth: 100
+    };
+    el.activeOrderStrip.style.display = "flex";
+    el.orderFoodName.textContent = ord.food;
+    el.orderDestName.textContent = ord.dest.name;
+    sfx.chime();
+    renderOrders();
+    setStatus("🥡 Picked up " + ord.food + " → Deliver to " + ord.dest.name + "!", 2.8);
+  }
+
+  function completeDelivery() {
+    const ord = state.activeOrder;
+    if (!ord) return;
+    const tipMult = 0.7 + (ord.warmth / 100) * 0.65;
+    const surfBonus = (state.riderMode === "roof" || state.riderMode === "ladder") ? 1.35 : 1.0;
+    const totalPay = Math.round(ord.payout * tipMult * surfBonus);
+    state.rubles += totalPay;
+    state.activeOrder = null;
+    el.activeOrderStrip.style.display = "none";
+    sfx.coin();
+    syncEconomyUI();
+    generateOrders();
+    setStatus("✅ Delivered " + ord.food + "! Earned +" + totalPay + " ₽!", 3.2);
+  }
+
+  document.getElementById("cancelOrderBtn").addEventListener("click", function() {
+    state.activeOrder = null;
+    el.activeOrderStrip.style.display = "none";
+    renderOrders();
+    setStatus("Order cancelled.", 1.5);
+  });
+  document.getElementById("refreshOrdersBtn").addEventListener("click", generateOrders);
+
+  // =========================================================
+  // 7. TUNING GARAGE RENDER & UPGRADES
+  // =========================================================
+  function renderTuningGarage() {
+    el.tuningGrid.innerHTML = "";
+    TUNING_PARTS.forEach(function(part) {
+      const idx = state.tuning[part.key];
+      const cur = part.levels[idx];
+      const next = part.levels[idx + 1];
+      const card = document.createElement("div");
+      card.className = "tune-card";
+      card.innerHTML =
+        '<div>' +
+          '<div style="font-size:10.5px;font-weight:800;color:#f8fafc;">' + part.title + ': <span style="color:#60a5fa;">' + cur.name + '</span></div>' +
+          '<div style="font-size:9.5px;color:#94a3b8;">' + (next ? "Next: " + next.name + " (+" + next.speed + " km/h)" : "Maxed Race Spec") + '</div>' +
+        '</div>' +
+        '<button type="button" class="tune-btn ' + (next ? "" : "maxed") + '">' +
+          (next ? next.cost + " ₽" : "MAX") +
+        '</button>';
+      if (next) {
+        card.querySelector("button").addEventListener("click", function() {
+          sfx.init();
+          if (state.rubles < next.cost) {
+            setStatus("Need " + next.cost + " ₽ for " + next.name + "!", 1.8);
+            return;
+          }
+          state.rubles -= next.cost;
+          state.tuning[part.key] += 1;
+          sfx.coin();
+          syncEconomyUI();
+          renderTuningGarage();
+          setStatus("🔧 Installed " + next.name + "!", 2.2);
+        });
+      }
+      el.tuningGrid.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll(".swatch-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      state.babettaColor = btn.getAttribute("data-color");
+      document.querySelectorAll(".swatch-btn").forEach(function(s) {
+        s.classList.toggle("active", s === btn);
+      });
+    });
+  });
+
+  // =========================================================
+  // 8. CLIMB TIMING MINIGAME
+  // =========================================================
+  function openClimbMinigame(targetMode) {
+    if (state.climbMinigame.active) return;
+    const baseZone = 0.25 + (state.chalkLevel - 1) * 0.045 + (state.snackBuffTimer > 0 ? 0.08 : 0);
+    const zoneW = Math.min(0.52, baseZone);
+    const zoneStart = 0.22 + Math.random() * (0.56 - zoneW);
+
+    state.climbMinigame.active = true;
+    state.climbMinigame.targetMode = targetMode;
+    state.climbMinigame.cursor = 0.05;
+    state.climbMinigame.dir = 1;
+    state.climbMinigame.speed = targetMode === "roof" ? 1.65 : 1.38;
+    state.climbMinigame.zoneStart = zoneStart;
+    state.climbMinigame.zoneWidth = zoneW;
+
+    el.mgGreenZone.style.left = (zoneStart * 100).toFixed(1) + "%";
+    el.mgGreenZone.style.width = (zoneW * 100).toFixed(1) + "%";
+    el.mgTitleText.textContent = targetMode === "roof"
+      ? "🎯 CLIMB TO ROOF! Tap in Green Zone"
+      : "🎯 GRAB TRAIN LADDER! Tap in Green Zone";
+    el.climbMinigameOverlay.style.display = "block";
+  }
+
+  function resolveClimbMinigame() {
+    const mg = state.climbMinigame;
+    if (!mg.active) return;
+    mg.active = false;
+    el.climbMinigameOverlay.style.display = "none";
+
+    const hit = mg.cursor >= (mg.zoneStart - 0.025) && mg.cursor <= (mg.zoneStart + mg.zoneWidth + 0.025);
+    if (hit) {
+      sfx.climb(true);
+      if (mg.targetMode === "ladder") {
+        if (state.riderMode === "babetta") {
+          state.babettaSpeed = 0;
+        }
+        state.riderMode = "ladder";
+        state.stamina = Math.max(85, state.stamina);
+        setStatus("✅ Clean Grab! Hanging onto " + state.currentTrain.name + "!", 2.2);
+      } else if (mg.targetMode === "roof") {
+        state.riderMode = "roof";
+        state.jumpVy = 210;
+        setStatus("🔥 Climbed onto Train Roof! Press [Space] to Rob Cabin!", 2.5);
+      }
+      syncRiderUI();
+    } else {
+      sfx.wipeout();
+      state.stamina = Math.max(10, state.stamina - 22);
+      setStatus("❌ Slipped! Missed the grab window (-22% stamina)", 2.2);
+    }
+  }
+
+  // =========================================================
+  // 9. TRAIN INTERIOR CABIN HEIST & EASY COP ESCAPE MINIGAME
+  // =========================================================
+  function enterTrainCabin() {
+    if (!state.currentTrain || (state.riderMode !== "ladder" && state.riderMode !== "roof")) return;
+    state.riderMode = "cabin";
+    state.cabin.playerX = 95;
+    state.cabin.copX = 670;
+    state.cabin.copDir = -1;
+    state.cabin.alert = 0;
+    state.cabin.escapeActive = false;
+    state.cabin.escapeProgress = 0;
+    el.copEscapeOverlay.style.display = "none";
+
+    const mult = state.currentTrain.lootMult;
+    state.cabin.lootSpots = [
+      { x: 220, label: "🎒 Overhead Bag", value: Math.round(85 * mult), taken: false },
+      { x: 380, label: "💼 VIP Briefcase", value: Math.round(165 * mult), taken: false },
+      { x: 540, label: "👛 First-Class Purse", value: Math.round(125 * mult), taken: false },
+      { x: 710, label: "🔐 Armored Mail Safe", value: Math.round(290 * mult), taken: false }
+    ];
+    sfx.climb(false);
+    syncRiderUI();
+    setStatus("🕵️ Inside " + state.currentTrain.name + "! Avoid Cop flashlight & press [Space] to steal!", 3.2);
+  }
+
+  function exitTrainCabin() {
+    if (state.riderMode !== "cabin") return;
+    state.cabin.escapeActive = false;
+    el.copEscapeOverlay.style.display = "none";
+    state.riderMode = "roof";
+    if (state.cabin.stolenCash > 0) {
+      const payout = state.cabin.stolenCash;
+      state.rubles += payout;
+      state.cabin.stolenCash = 0;
+      sfx.coin();
+      syncEconomyUI();
+      setStatus("💰 Escaped to Roof! Banked +" + payout + " ₽ Heist Loot!", 3.0);
+    } else {
+      setStatus("Climbed back onto the Train Roof.", 1.8);
+    }
+    syncRiderUI();
+  }
+
+  function startCopEscapeMinigame() {
+    if (state.cabin.escapeActive) return;
+    state.cabin.escapeActive = true;
+    state.cabin.escapeProgress = 0;
+    state.cabin.escapeTimer = 5.5;
+    el.copEscapeOverlay.style.display = "block";
+    sfx.siren();
+  }
+
+  function mashCopEscape() {
+    if (!state.cabin.escapeActive) return;
+    sfx.init();
+    state.cabin.escapeProgress += 17;
+    el.escapeProgressFill.style.width = Math.min(100, state.cabin.escapeProgress) + "%";
+    sfx.climb(true);
+    if (state.cabin.escapeProgress >= 100) {
+      state.cabin.escapeActive = false;
+      el.copEscapeOverlay.style.display = "none";
+      const bonus = Math.round(state.cabin.stolenCash * 0.25);
+      const total = state.cabin.stolenCash + bonus;
+      state.rubles += total;
+      state.cabin.stolenCash = 0;
+      state.riderMode = "roof";
+      sfx.coin();
+      syncEconomyUI();
+      syncRiderUI();
+      setStatus("🏃 ESCAPED COPS! Kicked exit door & banked +" + total + " ₽ (+25% bonus)!", 3.5);
+    }
+  }
+
+  // =========================================================
+  // 10. PLAYER ACTIONS (MOUNT, CLIMB, FLY-OFF, FLARE, SELFIE)
+  // =========================================================
+  function toggleBabetta() {
+    sfx.init();
+    if (state.paused || state.flyingOff) return;
+    if (state.riderMode === "foot") {
+      if (Math.abs(state.worldX - state.babettaWorldX) > 130) {
+        state.babettaWorldX = state.worldX + 26 * state.facing;
+      }
+      state.worldX = state.babettaWorldX;
+      state.riderMode = "babetta";
+      state.babettaSpeed = 0;
+      sfx.braap(0.3);
+      setStatus("🏍️ Hopped on Babetta 210! Hold [D] Gas & [Space] Wheelie!", 2.2);
+    } else if (state.riderMode === "babetta") {
+      if (Math.abs(state.babettaSpeed) > 22) {
+        triggerFlyOff("Bailed off moving Babetta!");
+        return;
+      }
+      state.babettaSpeed = 0;
+      state.riderMode = "foot";
+      setStatus("Parked Babetta 210. Running on foot.", 1.8);
+    } else {
+      setStatus("Dismount the train first before riding your Babetta!", 1.8);
+    }
+    syncRiderUI();
+  }
+
+  function climbUp() {
+    sfx.init();
+    if (state.paused || state.flyingOff || state.climbMinigame.active) return;
+
+    if (state.riderMode === "cabin") {
+      exitTrainCabin();
+      return;
+    }
+    if (state.riderMode === "ladder") {
+      openClimbMinigame("roof");
+      return;
+    }
+    if (state.riderMode === "foot" || state.riderMode === "babetta") {
+      if (!state.currentTrain || state.trainPhase === "none") {
+        setStatus("No train here! Wait at Central Station or tune Babetta to chase one!", 2.2);
+        return;
+      }
+      const trainRearX = state.trainWorldX - 840;
+      const inRange = state.worldX >= trainRearX - 60 && state.worldX <= state.trainWorldX + 60;
+      if (!inRange) {
+        setStatus("Move alongside the train carriage first!", 2.0);
+        return;
+      }
+      const mySpeed = state.riderMode === "babetta" ? Math.abs(state.babettaSpeed) : 0;
+      const speedDiff = Math.abs(state.trainWorldSpeed - mySpeed);
+      if (speedDiff > 22) {
+        setStatus("Too fast (" + Math.round(speedDiff) + " km/h diff)! Match train speed on Babetta!", 2.4);
+        return;
+      }
+      openClimbMinigame("ladder");
+    }
+  }
+
+  function climbDown() {
+    sfx.init();
+    if (state.paused || state.flyingOff || state.climbMinigame.active) return;
+
+    if (state.riderMode === "cabin") {
+      exitTrainCabin();
+    } else if (state.riderMode === "roof") {
+      enterTrainCabin();
+    } else if (state.riderMode === "ladder") {
+      if (state.trainWorldSpeed <= 42) {
+        state.riderMode = "foot";
+        state.worldX = Math.max(1750, Math.min(2450, state.worldX));
+        sfx.climb(false);
+        syncRiderUI();
+        setStatus("Hopped safely off the train onto the ground!", 2.0);
+      } else {
+        triggerFlyOff("Jumped off speeding train!");
+      }
+    } else if (state.riderMode === "babetta") {
+      toggleBabetta();
+    }
+  }
+
+  function triggerJumpOrSteal() {
+    sfx.init();
+    if (state.paused || state.flyingOff) return;
+    if (state.climbMinigame.active) {
+      resolveClimbMinigame();
+      return;
+    }
+    if (state.cabin.escapeActive) {
+      mashCopEscape();
+      return;
+    }
+    if (state.riderMode === "cabin") {
+      let grabbedAny = false;
+      state.cabin.lootSpots.forEach(function(spot) {
+        if (!spot.taken && Math.abs(state.cabin.playerX - spot.x) < 55) {
+          spot.taken = true;
+          state.cabin.stolenCash += spot.value;
+          state.cabin.alert = Math.min(100, state.cabin.alert + 26);
+          grabbedAny = true;
+          sfx.coin();
+          syncEconomyUI();
+          setStatus("💰 Stole " + spot.label + " (+" + spot.value + " ₽)! Exit to roof to bank!", 2.2);
+        }
+      });
+      if (!grabbedAny) {
+        setStatus("Walk next to a glowing suitcase or safe first!", 1.5);
+      }
+      return;
+    }
+    if (state.riderMode === "ladder" || state.riderMode === "roof") {
+      enterTrainCabin();
+      return;
+    }
+    if (state.riderMode === "babetta") {
+      if (Math.abs(state.babettaSpeed) > 15) {
+        state.babettaWheelieAngle = Math.min(0.46, state.babettaWheelieAngle + 0.24);
+        sfx.braap(0.95);
+      }
+      return;
+    }
+    if (state.jumpY <= 1) {
+      state.jumpVy = 430;
+      sfx.climb(true);
+    }
+  }
+
+  function triggerFlyOff(reason) {
+    if (state.flyingOff) return;
+    const launchSpd = state.riderMode === "babetta" ? Math.abs(state.babettaSpeed) : state.trainWorldSpeed;
+    state.flyingOff = true;
+    state.flyX = state.worldX;
+    state.flyY = state.riderMode === "roof" ? 165 : 65;
+    state.flyVx = (state.riderMode === "babetta" ? state.facing : 1) * (160 + launchSpd * 2.4);
+    state.flyVy = 390 + launchSpd * 1.4;
+    state.flyRot = 0;
+    state.flyRotV = 9.5;
+    state.recoverTimer = 2.1;
+
+    state.cabin.stolenCash = 0;
+    state.cabin.escapeActive = false;
+    el.copEscapeOverlay.style.display = "none";
+    state.riderMode = "foot";
+    state.babettaSpeed = 0;
+    state.stamina = 100;
+
+    sfx.wipeout();
+    syncEconomyUI();
+    syncRiderUI();
+    setStatus(reason, 3.5);
+  }
+
+  function initGraffitiStudioUI() {
+    const colorsContainer = document.getElementById("gsColors");
+    if (!colorsContainer) return;
+    colorsContainer.innerHTML = "";
+    GRAFFITI_COLORS.forEach(function(col) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gs-color-btn" + (col.hex === state.graffitiStudio.color ? " active" : "");
+      btn.style.backgroundColor = col.hex;
+      btn.title = col.name;
+      btn.addEventListener("click", function() {
+        state.graffitiStudio.color = col.hex;
+        colorsContainer.querySelectorAll(".gs-color-btn").forEach(function(b) {
+          b.classList.toggle("active", b === btn);
+        });
+      });
+      colorsContainer.appendChild(btn);
+    });
+
+    document.querySelectorAll(".gs-cap-btn").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        const cap = btn.getAttribute("data-cap");
+        if ((cap === "skinny" || cap === "chisel") && !state.proCapsUnlocked) {
+          setStatus("Unlock Pro Cap Pack (120 ₽) in Graffiti tab for Skinny & Chisel caps!", 2.2);
+          return;
+        }
+        state.graffitiStudio.cap = cap;
+        document.querySelectorAll(".gs-cap-btn").forEach(function(b) {
+          b.classList.toggle("active", b === btn);
+        });
+      });
+    });
+
+    function getCanvasPos(e) {
+      const rect = graffitiCanvas.getBoundingClientRect();
+      const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * graffitiCanvas.width,
+        y: ((clientY - rect.top) / rect.height) * graffitiCanvas.height
+      };
+    }
+
+    function startSpray(e) {
+      if (!state.graffitiStudio.active) return;
+      e.preventDefault();
+      sfx.init();
+      const gs = state.graffitiStudio;
+      gs.undoStack.push(paintLayerCtx.getImageData(0, 0, paintLayerCanvas.width, paintLayerCanvas.height));
+      if (gs.undoStack.length > 10) gs.undoStack.shift();
+      gs.drawing = true;
+      const pos = getCanvasPos(e);
+      gs.lastX = pos.x;
+      gs.lastY = pos.y;
+      sprayAt(pos.x, pos.y, pos.x, pos.y);
+    }
+
+    function moveSpray(e) {
+      if (!state.graffitiStudio.active || !state.graffitiStudio.drawing) return;
+      e.preventDefault();
+      const gs = state.graffitiStudio;
+      const pos = getCanvasPos(e);
+      sprayAt(gs.lastX, gs.lastY, pos.x, pos.y);
+      gs.lastX = pos.x;
+      gs.lastY = pos.y;
+    }
+
+    function endSpray() {
+      state.graffitiStudio.drawing = false;
+    }
+
+    graffitiCanvas.addEventListener("mousedown", startSpray);
+    graffitiCanvas.addEventListener("mousemove", moveSpray);
+    window.addEventListener("mouseup", endSpray);
+
+    graffitiCanvas.addEventListener("touchstart", startSpray, { passive: false });
+    graffitiCanvas.addEventListener("touchmove", moveSpray, { passive: false });
+    window.addEventListener("touchend", endSpray);
+  }
+
+  function sprayAt(x0, y0, x1, y1) {
+    const gs = state.graffitiStudio;
+    gs.usedColors[gs.color] = true;
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(1, Math.ceil(dist / 3));
+    const capSizes = { skinny: 4, stock: 12, fat: 25, chisel: 16 };
+    const radius = capSizes[gs.cap] || 12;
+
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t;
+
+      paintLayerCtx.save();
+      paintLayerCtx.fillStyle = gs.color;
+      if (gs.cap === "chisel") {
+        paintLayerCtx.translate(x, y);
+        paintLayerCtx.rotate(-0.45);
+        paintLayerCtx.globalAlpha = 0.85;
+        paintLayerCtx.fillRect(-radius * 0.8, -3, radius * 1.6, 6);
+      } else {
+        const grad = paintLayerCtx.createRadialGradient(x, y, radius * 0.12, x, y, radius);
+        grad.addColorStop(0, gs.color);
+        grad.addColorStop(0.65, gs.color);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        paintLayerCtx.globalAlpha = 0.55;
+        paintLayerCtx.fillStyle = grad;
+        paintLayerCtx.beginPath();
+        paintLayerCtx.arc(x, y, radius, 0, Math.PI * 2);
+        paintLayerCtx.fill();
+
+        paintLayerCtx.globalAlpha = 0.45;
+        paintLayerCtx.fillStyle = gs.color;
+        const dots = gs.cap === "fat" ? 18 : 8;
+        for (let d = 0; d < dots; d++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rOff = radius * (0.4 + Math.random() * 0.95);
+          paintLayerCtx.fillRect(x + Math.cos(ang) * rOff, y + Math.sin(ang) * rOff, 1.8, 1.8);
+        }
+      }
+      if (dist < 2.2 && Math.random() < 0.14) {
+        paintLayerCtx.globalAlpha = 0.72;
+        paintLayerCtx.fillStyle = gs.color;
+        paintLayerCtx.fillRect(x + (Math.random() - 0.5) * radius * 0.5, y, 2.2, 8 + Math.random() * 14);
+      }
+      paintLayerCtx.restore();
+      gs.strokePoints += 1;
+    }
+
+    if (Math.random() < 0.35) sfx.spray();
+    renderGraffitiStudioPreview();
+  }
+
+  function renderGraffitiStudioPreview() {
+    const gs = state.graffitiStudio;
+    const cw = graffitiCanvas.width;
+    const ch = graffitiCanvas.height;
+    gCtx.clearRect(0, 0, cw, ch);
+
+    if (gs.targetType === "train" && gs.trainObj) {
+      const tr = gs.trainObj;
+      gCtx.fillStyle = tr.bodyTop;
+      gCtx.fillRect(0, 0, cw, ch);
+
+      gCtx.fillStyle = tr.bodyStripe;
+      gCtx.fillRect(0, ch * 0.58, cw, ch * 0.34);
+      gCtx.fillStyle = tr.accent;
+      gCtx.fillRect(0, ch * 0.55, cw, 6);
+
+      for (let wx = 42; wx < cw - 60; wx += 138) {
+        if (tr.noseStyle === "freight") {
+          gCtx.fillStyle = "rgba(0,0,0,0.22)";
+          gCtx.fillRect(wx, 18, 14, ch - 36);
+        } else {
+          drawRoundRect(gCtx, wx, 24, 92, 58, 12, "#1e293b", "#64748b");
+        }
+      }
+      gCtx.strokeStyle = "rgba(15, 23, 42, 0.25)";
+      gCtx.lineWidth = 2;
+      gCtx.strokeRect(4, 4, cw - 8, ch - 8);
+    } else {
+      gCtx.fillStyle = "#64748b";
+      gCtx.fillRect(0, 0, cw, ch);
+      gCtx.strokeStyle = "#475569";
+      gCtx.lineWidth = 2;
+      for (let bx = 0; bx < cw; bx += 78) {
+        gCtx.beginPath();
+        gCtx.moveTo(bx, 0);
+        gCtx.lineTo(bx, ch);
+        gCtx.stroke();
+      }
+      gCtx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      gCtx.font = "bold 18px sans-serif";
+      gCtx.textAlign = "center";
+      gCtx.fillText("PEZINOK LEGAL GRAFFITI WALL", cw * 0.5, ch - 14);
+    }
+
+    gCtx.drawImage(paintLayerCanvas, 0, 0);
+
+    const covPct = Math.min(100, Math.round((gs.strokePoints / 340) * 100));
+    el.gsStatsLabel.textContent = gs.targetType === "train"
+      ? "Paint: " + covPct + "% • Guard: " + Math.max(0, gs.guardTimer).toFixed(1) + "s"
+      : "Paint: " + covPct + "% • Legal Wall (Safe)";
+  }
+
+  function openGraffitiStudio() {
+    sfx.init();
+    if (state.paused || state.flyingOff || state.climbMinigame.active || state.cabin.escapeActive) return;
+    if (state.graffitiStudio.active) return;
+
+    let targetType = null;
+    const trainRearX = state.trainWorldX - 840;
+    const nearTrainX = state.worldX >= trainRearX - 80 && state.worldX <= state.trainWorldX + 80;
+    const slowEnough = (state.riderMode === "babetta" ? Math.abs(state.babettaSpeed) : state.trainWorldSpeed) <= 48;
+
+    if (state.riderMode === "ladder" || state.riderMode === "roof") {
+      targetType = "train";
+    } else if (state.trainPhase !== "none" && state.currentTrain && nearTrainX && slowEnough) {
+      targetType = "train";
+    } else if (Math.abs(state.worldX - 1470) <= 130 && (state.riderMode === "foot" || state.riderMode === "babetta")) {
+      targetType = "wall";
+    }
+
+    if (!targetType) {
+      setStatus("Stand beside a train at the station, ride on a train, or go to Underground Kiosk Wall (x=1470) to spray [G]!", 2.8);
+      return;
+    }
+
+    if (state.sprayCans <= 0) {
+      setStatus("Out of spray cans! Buy +2 Loop Spray Cans (45 ₽) at the Kiosk or Graffiti tab.", 2.4);
+      switchTab("graffiti");
+      return;
+    }
+
+    state.sprayCans -= 1;
+    syncEconomyUI();
+
+    const gs = state.graffitiStudio;
+    gs.active = true;
+    gs.targetType = targetType;
+    gs.trainObj = targetType === "train" ? state.currentTrain : null;
+    gs.guardTimer = 18.0;
+    gs.usedColors = {};
+    gs.undoStack = [];
+    gs.strokePoints = 0;
+
+    paintLayerCtx.clearRect(0, 0, paintLayerCanvas.width, paintLayerCanvas.height);
+    if (targetType === "train" && gs.trainObj && trainArtLayers[gs.trainObj.id]) {
+      paintLayerCtx.drawImage(trainArtLayers[gs.trainObj.id], 0, 0);
+    } else if (targetType === "wall") {
+      paintLayerCtx.drawImage(townWallArtCanvas, 0, 0);
+    }
+
+    el.gsTargetLabel.textContent = targetType === "train"
+      ? "🎨 HAND-SPRAYING: " + gs.trainObj.name.toUpperCase()
+      : "🎨 HAND-SPRAYING: TOWN LEGAL WALL";
+    el.graffitiStudioOverlay.style.display = "flex";
+    renderGraffitiStudioPreview();
+  }
+
+  function finishGraffitiPiece(caughtByGuard) {
+    const gs = state.graffitiStudio;
+    if (!gs.active) return;
+    gs.active = false;
+    gs.drawing = false;
+    el.graffitiStudioOverlay.style.display = "none";
+
+    if (gs.targetType === "train" && gs.trainObj) {
+      if (!trainArtLayers[gs.trainObj.id]) {
+        const c = document.createElement("canvas");
+        c.width = paintLayerCanvas.width;
+        c.height = paintLayerCanvas.height;
+        trainArtLayers[gs.trainObj.id] = c;
+      }
+      const tCtx = trainArtLayers[gs.trainObj.id].getContext("2d");
+      tCtx.clearRect(0, 0, paintLayerCanvas.width, paintLayerCanvas.height);
+      tCtx.drawImage(paintLayerCanvas, 0, 0);
+    } else if (gs.targetType === "wall") {
+      townWallArtCtx.clearRect(0, 0, paintLayerCanvas.width, paintLayerCanvas.height);
+      townWallArtCtx.drawImage(paintLayerCanvas, 0, 0);
+    }
+
+    const colorCount = Object.keys(gs.usedColors).length;
+    const covPct = Math.min(100, Math.round((gs.strokePoints / 340) * 100));
+
+    if (gs.strokePoints > 12) {
+      try {
+        renderGraffitiStudioPreview();
+        const title = gs.targetType === "train" && gs.trainObj ? gs.trainObj.name : "Town Legal Wall";
+        state.graffitiPieces.unshift({
+          url: graffitiCanvas.toDataURL("image/png"),
+          target: title,
+          cov: covPct + "%"
+        });
+        if (state.graffitiPieces.length > 8) state.graffitiPieces.pop();
+        renderPiecebook();
+      } catch (e) {}
+
+      const mult = gs.targetType === "train" && gs.trainObj ? gs.trainObj.lootMult : 0.7;
+      const payout = Math.round((35 + covPct * 1.4 + colorCount * 22) * mult);
+      const credGain = Math.round((15 + covPct * 0.6 + colorCount * 10) * mult);
+      state.rubles += payout;
+      state.streetCred += credGain;
+      sfx.coin();
+      syncEconomyUI();
+      setStatus("🎨 Piece tagged! +" + payout + " ₽ & +" + credGain + " Street Cred!", 3.2);
+    } else {
+      setStatus("Put spray can away.", 1.6);
+    }
+
+    if (caughtByGuard) {
+      sfx.siren();
+      setStatus("🚨 Station Guard spotted your fresh tag! Run or board the train!", 3.2);
+    }
+  }
+
+  function renderPiecebook() {
+    el.pieceCount.textContent = state.graffitiPieces.length;
+    if (state.graffitiPieces.length === 0) {
+      el.piecebookStrip.innerHTML = '<span style="font-size:10px;color:#64748b;">No pieces tagged yet. Press [G] near a train or town wall!</span>';
+      return;
+    }
+    el.piecebookStrip.innerHTML = "";
+    state.graffitiPieces.forEach(function(item) {
+      const card = document.createElement("div");
+      card.className = "polaroid-card";
+      card.innerHTML =
+        '<img src="' + item.url + '" alt="Graffiti Piece">' +
+        '<div class="polaroid-meta"><span>' + item.cov + '</span><span style="color:#16a34a;">' + item.target + '</span></div>' +
+        '<a class="polaroid-dl" href="' + item.url + '" download="train-graffiti-piece.png" title="Download PNG">↓</a>';
+      el.piecebookStrip.appendChild(card);
+    });
+  }
+
+  function recoverFromFlyOff() {
+    state.flyingOff = false;
+    state.worldX = Math.max(250, Math.min(2300, state.worldX));
+    state.babettaWorldX = state.worldX + 35;
+    state.babettaSpeed = 0;
+    state.riderMode = "foot";
+    syncRiderUI();
+  }
+
+  function launchFlare() {
+    sfx.init();
+    if (state.paused) return;
+    if (state.flares.length <= 0) {
+      setStatus("Out of flares! Buy more at Underground Kiosk or Gear tab.", 2.0);
+      return;
+    }
+    const item = state.flares.pop();
+    syncEconomyUI();
+    sfx.flare();
+
+    const screenX = (state.worldX - state.cameraX) + 18;
+    const screenY = state.riderMode === "roof" ? 150 : 280;
+    state.activeFlares.push({
+      x: screenX,
+      y: screenY,
+      vx: 65,
+      vy: -370 - Math.random() * 55,
+      life: 2.5,
+      color: item.color,
+      isGold: item.type === "gold"
+    });
+    state.skyGlowAlpha = 0.24;
+    state.skyGlowColor = item.color;
+    setStatus("🔥 Signal Flare launched!", 1.8);
+  }
+
+  function takeSelfie() {
+    sfx.init();
+    if (!state.phone) {
+      state.phone = true;
+      el.phoneToggle.classList.add("on");
+    }
+    state.selfieTimer = 1.2;
+    sfx.shutter();
+
+    el.flashOverlay.classList.remove("flash-active");
+    void el.flashOverlay.offsetWidth;
+    el.flashOverlay.classList.add("flash-active");
+
+    drawScene();
+
+    try {
+      const sx = Math.max(0, Math.min(W - 280, (state.worldX - state.cameraX) - 130));
+      const sy = state.riderMode === "roof" ? 65 : 155;
+      const snap = document.createElement("canvas");
+      snap.width = 220;
+      snap.height = 176;
+      const sc = snap.getContext("2d");
+      sc.drawImage(sceneCanvas, sx, sy, 280, 220, 0, 0, 220, 176);
+
+      sc.strokeStyle = "rgba(255,255,255,0.85)";
+      sc.lineWidth = 2;
+      sc.strokeRect(8, 8, 204, 160);
+
+      const spdStr = Math.round(getActiveSpeed()) + " km/h";
+      const locStr = state.worldX < 1700 ? "Pezinok Town" : (state.worldX < 2500 ? "Central Station" : "Rail Express");
+      sc.fillStyle = "rgba(15, 23, 42, 0.8)";
+      sc.fillRect(8, 146, 204, 22);
+      sc.fillStyle = "#ffffff";
+      sc.font = "bold 11px sans-serif";
+      sc.fillText("📸 " + spdStr, 14, 161);
+      sc.fillStyle = "#93c5fd";
+      sc.textAlign = "right";
+      sc.fillText(locStr, 206, 161);
+
+      state.selfies.unshift({ url: snap.toDataURL("image/png"), speed: spdStr, loc: locStr });
+      if (state.selfies.length > 8) state.selfies.pop();
+      renderGallery();
+    } catch (e) {}
+  }
+
+  function renderGallery() {
+    el.selfieCount.textContent = state.selfies.length;
+    if (state.selfies.length === 0) {
+      el.galleryStrip.innerHTML = '<span style="font-size:10px;color:#64748b;">No selfies yet. Tap 📸 Selfie [C] anytime!</span>';
+      return;
+    }
+    el.galleryStrip.innerHTML = "";
+    state.selfies.forEach(function(item) {
+      const card = document.createElement("div");
+      card.className = "polaroid-card";
+      card.innerHTML =
+        '<img src="' + item.url + '" alt="Selfie">' +
+        '<div class="polaroid-meta"><span>' + item.speed + '</span><span style="color:#2563eb;">' + item.loc + '</span></div>' +
+        '<a class="polaroid-dl" href="' + item.url + '" download="babetta-rail-selfie.png" title="Download">↓</a>';
+      el.galleryStrip.appendChild(card);
+    });
+  }
+
+  // =========================================================
+  // 11. INPUT BINDINGS (TOUCH + KEYBOARD)
+  // =========================================================
+  function bindHoldButton(btn, keyProp) {
+    const start = function(e) {
+      e.preventDefault();
+      sfx.init();
+      state[keyProp] = true;
+      btn.classList.add("held");
+    };
+    const end = function(e) {
+      if (e) e.preventDefault();
+      state[keyProp] = false;
+      btn.classList.remove("held");
+    };
+    btn.addEventListener("mousedown", start);
+    btn.addEventListener("mouseup", end);
+    btn.addEventListener("mouseleave", end);
+    btn.addEventListener("touchstart", start, { passive: false });
+    btn.addEventListener("touchend", end, { passive: false });
+    btn.addEventListener("touchcancel", end, { passive: false });
+  }
+
+  bindHoldButton(el.brakeBtn, "leftHeld");
+  bindHoldButton(el.gasBtn, "rightHeld");
+
+  document.getElementById("jumpActionBtn").addEventListener("click", triggerJumpOrSteal);
+  el.mopedToggleBtn.addEventListener("click", toggleBabetta);
+  el.climbUpBtn.addEventListener("click", climbUp);
+  el.climbDownBtn.addEventListener("click", climbDown);
+  el.sprayActionBtn.addEventListener("click", openGraffitiStudio);
+  el.flareBtn.addEventListener("click", launchFlare);
+  el.selfieBtn.addEventListener("click", takeSelfie);
+  el.worldInteractBtn.addEventListener("click", handleWorldInteract);
+
+  document.getElementById("gsUndoBtn").addEventListener("click", function() {
+    const gs = state.graffitiStudio;
+    if (gs.undoStack.length > 0) {
+      paintLayerCtx.putImageData(gs.undoStack.pop(), 0, 0);
+      renderGraffitiStudioPreview();
+    }
+  });
+  document.getElementById("gsClearBtn").addEventListener("click", function() {
+    paintLayerCtx.clearRect(0, 0, paintLayerCanvas.width, paintLayerCanvas.height);
+    state.graffitiStudio.strokePoints = 0;
+    renderGraffitiStudioPreview();
+  });
+  document.getElementById("gsFinishBtn").addEventListener("click", function() {
+    finishGraffitiPiece(false);
+  });
+
+  document.getElementById("buyCansBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.rubles < 45) { setStatus("Need 45 ₽ for +2 Loop Spray Cans!", 1.8); return; }
+    state.rubles -= 45;
+    state.sprayCans += 2;
+    sfx.coin();
+    syncEconomyUI();
+    setStatus("🎨 Bought +2 Loop Spray Cans!", 1.8);
+  });
+  document.getElementById("buyCapPackBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.proCapsUnlocked) return;
+    if (state.rubles < 120) { setStatus("Need 120 ₽ for Pro Cap Pack!", 1.8); return; }
+    state.rubles -= 120;
+    state.proCapsUnlocked = true;
+    sfx.coin();
+    syncEconomyUI();
+    setStatus("🎯 Unlocked Skinny Outline & Chisel Calligraphy Caps!", 2.2);
+  });
+  document.getElementById("openSprayTabBtn").addEventListener("click", openGraffitiStudio);
+  document.getElementById("clearPiecesBtn").addEventListener("click", function() {
+    state.graffitiPieces = [];
+    renderPiecebook();
+  });
+
+  document.getElementById("mgGrabBtn").addEventListener("click", resolveClimbMinigame);
+  document.getElementById("sprintMashBtn").addEventListener("click", mashCopEscape);
+  document.getElementById("exitCabinBtn").addEventListener("click", exitTrainCabin);
+
+  document.getElementById("skyThemeBtn").addEventListener("click", function() {
+    state.skyIdx = (state.skyIdx + 1) % SKY_THEMES.length;
+    const icons = ["🌇", "☀️", "🌙"];
+    document.getElementById("skyThemeBtn").textContent = icons[state.skyIdx];
+  });
+  document.getElementById("muteBtn").addEventListener("click", function() { sfx.toggle(); });
+  document.getElementById("pauseBtn").addEventListener("click", function() {
+    state.paused = !state.paused;
+    document.getElementById("pauseBtn").textContent = state.paused ? "▶" : "⏸";
+  });
+
+  function getNearbyBuilding() {
+    if (state.riderMode !== "foot" && state.riderMode !== "babetta") return null;
+    for (let i = 0; i < TOWN_BUILDINGS.length; i++) {
+      const b = TOWN_BUILDINGS[i];
+      if (Math.abs(state.worldX - b.x) < b.w * 0.52) return b;
+    }
+    return null;
+  }
+
+  function handleWorldInteract() {
+    sfx.init();
+    if (state.riderMode === "ladder" || state.riderMode === "roof") {
+      enterTrainCabin();
+      return;
+    }
+    if (state.riderMode === "cabin") {
+      exitTrainCabin();
+      return;
+    }
+    const target = getNearbyBuilding();
+    if (!target) return;
+    if (target.id === "diner") {
+      switchTab("courier");
+      setStatus("🥟 Welcome to Pelmeni & Shawarma Diner! Pick up a delivery order!", 2.4);
+    } else if (target.id === "garage") {
+      switchTab("garage");
+      setStatus("🔧 2-Stroke Moto Garage: Upgrade your Babetta 210!", 2.4);
+    } else if (target.id === "kiosk") {
+      switchTab("graffiti");
+      setStatus("🎨 Underground Kiosk: Buy Loop Spray Cans [G], Pro Caps & Flares!", 2.4);
+    } else if (target.id === "apartments") {
+      if (state.activeOrder && state.activeOrder.dest.id === "apartments") {
+        completeDelivery();
+      } else {
+        const tips = 60 + Math.floor(Math.random() * 50);
+        state.rubles += tips;
+        sfx.coin();
+        syncEconomyUI();
+        setStatus("🎸 Busked outside Residential Block: +" + tips + " ₽!", 2.2);
+      }
+    }
+  }
+
+  // Station / Town Quick Actions & Upgrades
+  document.getElementById("actBuskBtn").addEventListener("click", function() {
+    sfx.init();
+    const tips = 55 + Math.floor(Math.random() * 56);
+    state.rubles += tips;
+    if (state.trainPhase === "none") state.nextTrainTimer = Math.max(0.3, state.nextTrainTimer - 6);
+    sfx.coin();
+    syncEconomyUI();
+    setStatus("🎸 Street Busking earned +" + tips + " ₽!", 2.2);
+  });
+
+  document.getElementById("actSnackBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.rubles < 45) { setStatus("Need 45 ₽ for a Diner Meal!", 1.8); return; }
+    state.rubles -= 45;
+    state.stamina = 100;
+    state.snackBuffTimer = 28;
+    if (state.trainPhase === "none") state.nextTrainTimer = Math.max(0.3, state.nextTrainTimer - 7);
+    sfx.coin();
+    syncEconomyUI();
+    setStatus("🥟 Ate Hot Pelmeni! 100% Stamina + Wider Climb Grab Zone!", 2.4);
+  });
+
+  document.getElementById("actSpotBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.trainPhase !== "none") return;
+    state.upcomingTrain = rollTrain(true);
+    state.trainScanned = true;
+    state.nextTrainTimer = Math.max(0.3, state.nextTrainTimer - 8);
+    sfx.chime();
+    setStatus("🔭 Rail Scanner: " + state.upcomingTrain.name + " incoming!", 2.4);
+  });
+
+  document.getElementById("actWarpStationBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.riderMode === "ladder" || state.riderMode === "roof" || state.riderMode === "cabin") {
+      setStatus("Exit the train first!", 1.8);
+      return;
+    }
+    state.worldX = 2050;
+    if (state.riderMode === "babetta") state.babettaWorldX = 2050;
+    setStatus("🚉 Arrived at Central Station Platform 1!", 1.8);
+  });
+
+  document.getElementById("upgBagBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.bagLevel >= 5) return;
+    const cost = state.bagLevel * 120;
+    if (state.rubles < cost) { setStatus("Need " + cost + " ₽!", 1.8); return; }
+    state.rubles -= cost;
+    state.bagLevel += 1;
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  document.getElementById("upgHeaterBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.heaterLevel >= 4) return;
+    const cost = (state.heaterLevel + 1) * 180;
+    if (state.rubles < cost) { setStatus("Need " + cost + " ₽!", 1.8); return; }
+    state.rubles -= cost;
+    state.heaterLevel += 1;
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  document.getElementById("upgRackBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.rackLevel >= 4) return;
+    const cost = (state.rackLevel + 1) * 150;
+    if (state.rubles < cost) { setStatus("Need " + cost + " ₽!", 1.8); return; }
+    state.rubles -= cost;
+    state.rackLevel += 1;
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  document.getElementById("buyRedFlareBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.rubles < 60) { setStatus("Need 60 ₽!", 1.8); return; }
+    state.rubles -= 60;
+    state.flares.push({ type: "red", color: "#ff2a55" });
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  document.getElementById("buyGoldFlareBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.rubles < 130) { setStatus("Need 130 ₽!", 1.8); return; }
+    state.rubles -= 130;
+    state.flares.push({ type: "gold", color: "#facc15" });
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  document.getElementById("buyChalkBtn").addEventListener("click", function() {
+    sfx.init();
+    if (state.chalkLevel >= 5) return;
+    const cost = state.chalkLevel * 150;
+    if (state.rubles < cost) { setStatus("Need " + cost + " ₽!", 1.8); return; }
+    state.rubles -= cost;
+    state.chalkLevel += 1;
+    state.stamina = 100;
+    sfx.coin();
+    syncEconomyUI();
+  });
+
+  el.aviatorToggle.addEventListener("click", function() {
+    state.aviator = !state.aviator;
+    el.aviatorToggle.classList.toggle("on", state.aviator);
+  });
+
+  el.phoneToggle.addEventListener("click", function() {
+    state.phone = !state.phone;
+    el.phoneToggle.classList.toggle("on", state.phone);
+  });
+
+  document.getElementById("clearGalleryBtn").addEventListener("click", function() {
+    state.selfies = [];
+    renderGallery();
+  });
+
+  window.addEventListener("keydown", function(e) {
+    if (state.graffitiStudio.active) {
+      if (e.code === "Enter" || e.code === "Escape") {
+        e.preventDefault();
+        finishGraffitiPiece(false);
+      }
+      return;
+    }
+    if (state.cabin.escapeActive) {
+      if (e.code === "Space") { e.preventDefault(); mashCopEscape(); }
+      return;
+    }
+    if (state.climbMinigame.active) {
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        e.preventDefault();
+        resolveClimbMinigame();
+      }
+      return;
+    }
+
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      state.leftHeld = true;
+      el.brakeBtn.classList.add("held");
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      state.rightHeld = true;
+      el.gasBtn.classList.add("held");
+    } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      state.sprintHeld = true;
+    } else if (e.code === "KeyM") {
+      e.preventDefault();
+      toggleBabetta();
+    } else if (e.code === "ArrowUp" || e.code === "KeyW") {
+      e.preventDefault();
+      climbUp();
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+      e.preventDefault();
+      climbDown();
+    } else if (e.code === "KeyE" || e.code === "KeyH") {
+      e.preventDefault();
+      handleWorldInteract();
+    } else if (e.code === "KeyF") {
+      e.preventDefault();
+      launchFlare();
+    } else if (e.code === "KeyG") {
+      e.preventDefault();
+      openGraffitiStudio();
+    } else if (e.code === "KeyC") {
+      e.preventDefault();
+      takeSelfie();
+    } else if (e.code === "KeyB") {
+      e.preventDefault();
+      if (state.riderMode !== "foot") triggerFlyOff("Bailed out mid-ride!");
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      triggerJumpOrSteal();
+    }
+  });
+
+  window.addEventListener("keyup", function(e) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      state.leftHeld = false;
+      el.brakeBtn.classList.remove("held");
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      state.rightHeld = false;
+      el.gasBtn.classList.remove("held");
+    } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      state.sprintHeld = false;
+    }
+  });
+
+  // =========================================================
+  // 12. MAIN PHYSICS & WORLD SIMULATION LOOP
+  // =========================================================
+  function spawnIncomingTrain() {
+    state.currentTrain = state.upcomingTrain;
+    state.trainPhase = "arriving";
+    state.trainWorldX = 1150;
+    state.trainWorldSpeed = Math.min(85, state.currentTrain.cruiseSpeed);
+    sfx.chime();
+    setStatus("🚆 " + state.currentTrain.name + " pulling into Central Station!", 2.5);
+  }
+
+  function getActiveSpeed() {
+    if (state.riderMode === "babetta") return Math.abs(state.babettaSpeed);
+    if (state.riderMode === "ladder" || state.riderMode === "roof" || state.riderMode === "cabin") return state.trainWorldSpeed;
+    return (state.leftHeld || state.rightHeld) ? (state.sprintHeld ? 16 : 9) : 0;
+  }
+
+  function update(dt) {
+    if (state.paused) return;
+    state.time += dt;
+    if (state.statusTimer > 0) state.statusTimer = Math.max(0, state.statusTimer - dt);
+    if (state.snackBuffTimer > 0) state.snackBuffTimer = Math.max(0, state.snackBuffTimer - dt);
+    if (state.skyGlowAlpha > 0) state.skyGlowAlpha = Math.max(0, state.skyGlowAlpha - dt * 0.14);
+    if (state.selfieTimer > 0) state.selfieTimer = Math.max(0, state.selfieTimer - dt);
+
+    // 1. Tick Climb Timing Minigame
+    if (state.climbMinigame.active) {
+      const mg = state.climbMinigame;
+      mg.cursor += mg.dir * mg.speed * dt;
+      if (mg.cursor >= 1) { mg.cursor = 1; mg.dir = -1; }
+      else if (mg.cursor <= 0) { mg.cursor = 0; mg.dir = 1; }
+      el.mgCursor.style.left = (mg.cursor * 100).toFixed(1) + "%";
+    }
+
+    // 1B. Tick Hand-Drawn Graffiti Guard Timer
+    if (state.graffitiStudio.active && state.graffitiStudio.targetType === "train") {
+      state.graffitiStudio.guardTimer -= dt;
+      renderGraffitiStudioPreview();
+      if (state.graffitiStudio.guardTimer <= 0) {
+        finishGraffitiPiece(true);
+      }
+    }
+
+    // 2. Living Town NPCs & Stray Cats
+    state.npcs.forEach(function(npc) {
+      npc.x += npc.dir * npc.speed * dt;
+      npc.step += dt * 7;
+      if (npc.x > 1650) { npc.x = 1650; npc.dir = -1; }
+      if (npc.x < 240) { npc.x = 240; npc.dir = 1; }
+    });
+    state.cats.forEach(function(cat) {
+      cat.x += cat.dir * 26 * dt;
+      cat.step += dt * 9;
+      if (cat.x > 1620) { cat.x = 1620; cat.dir = -1; }
+      if (cat.x < 280) { cat.x = 280; cat.dir = 1; }
+    });
+
+    // 3. Train Arrival, Boarding & Intercity Run Schedule
+    const stationStopX = 2360;
+    if (state.trainPhase === "none") {
+      state.trainWorldSpeed = 0;
+      state.nextTrainTimer -= dt;
+      el.arrivalCountdown.textContent = Math.max(0, state.nextTrainTimer).toFixed(1) + "s";
+      el.nextTrainName.textContent = state.trainScanned
+        ? state.upcomingTrain.name + " • " + state.upcomingTrain.rarity
+        : "Mystery Train (" + Math.ceil(state.nextTrainTimer) + "s) — Scan at Station";
+      el.activeTrainTag.textContent = "No Train";
+      if (state.nextTrainTimer <= 0) spawnIncomingTrain();
+    } else if (state.trainPhase === "arriving") {
+      el.activeTrainTag.textContent = state.currentTrain.name;
+      const dist = stationStopX - state.trainWorldX;
+      if (dist > 3) {
+        const moveSpd = Math.max(85, dist * 1.45);
+        state.trainWorldX += moveSpd * dt;
+        state.trainWorldSpeed = Math.min(85, (moveSpd / 550) * 120);
+        state.trainWheelAngle += (moveSpd * dt) / 16;
+      } else {
+        state.trainWorldX = stationStopX;
+        state.trainWorldSpeed = 0;
+        state.trainPhase = "boarding";
+        state.boardingTimer = 10.5;
+        setStatus("🚪 " + state.currentTrain.name + " stopped! Press ▲ Climb [W]!", 2.8);
+      }
+    } else if (state.trainPhase === "boarding") {
+      el.activeTrainTag.textContent = state.currentTrain.name;
+      state.trainWorldSpeed = 0;
+      state.boardingTimer -= dt;
+      if (state.boardingTimer <= 0) {
+        state.trainPhase = "departing";
+        state.trainWorldSpeed = 28;
+        setStatus("⚡ " + state.currentTrain.name + " departing Central Station!", 2.4);
+      }
+    } else if (state.trainPhase === "departing") {
+      el.activeTrainTag.textContent = state.currentTrain.name;
+      state.trainWorldSpeed = Math.min(state.currentTrain.cruiseSpeed, state.trainWorldSpeed + 22 * dt);
+      const pxPerSec = (state.trainWorldSpeed / 120) * 560;
+      state.trainWorldX += pxPerSec * dt;
+      state.trainWheelAngle += (pxPerSec * dt) / 16;
+
+      const onTrain = (state.riderMode === "ladder" || state.riderMode === "roof" || state.riderMode === "cabin");
+      if (!onTrain && state.trainWorldX > state.worldX + 2600) {
+        state.trainPhase = "none";
+        state.currentTrain = null;
+        state.upcomingTrain = rollTrain(false);
+        state.trainScanned = false;
+        state.nextTrainTimer = 11 + Math.floor(Math.random() * 9);
+      } else if (state.trainWorldX > 15200) {
+        if (onTrain) {
+          if (state.cabin.stolenCash > 0) {
+            state.rubles += state.cabin.stolenCash;
+            state.cabin.stolenCash = 0;
+            syncEconomyUI();
+          }
+          state.riderMode = "foot";
+          state.worldX = 2050;
+          state.babettaWorldX = 2080;
+          syncRiderUI();
+          setStatus("🏁 Reached end of line! Returned to Central Station.", 3.0);
+        }
+        state.trainPhase = "none";
+        state.currentTrain = null;
+        state.upcomingTrain = rollTrain(false);
+        state.trainScanned = false;
+        state.nextTrainTimer = 10;
+      }
+    }
+
+    // 4. Rider Physics (Foot / Babetta 210 / Train Exterior / Train Cabin)
+    if (state.flyingOff) {
+      state.flyVy -= 1150 * dt;
+      state.flyX += state.flyVx * dt;
+      state.flyY += state.flyVy * dt;
+      state.flyRot += state.flyRotV * dt;
+      if (state.flyY <= 0) {
+        state.flyY = 0;
+        state.flyVy = -state.flyVy * 0.32;
+        state.flyVx *= 0.65;
+        state.flyRotV *= 0.45;
+      }
+      state.worldX = state.flyX;
+      state.recoverTimer -= dt;
+      if (state.recoverTimer <= 0) recoverFromFlyOff();
+    } else if (state.riderMode === "foot") {
+      const moveDir = (state.rightHeld ? 1 : 0) - (state.leftHeld ? 1 : 0);
+      if (moveDir !== 0) {
+        state.facing = moveDir;
+        const sprinting = state.sprintHeld && state.stamina > 5;
+        const walkSpd = sprinting ? 235 : 145;
+        state.worldX = Math.max(180, Math.min(14800, state.worldX + moveDir * walkSpd * dt));
+        state.walkCycle += dt * (sprinting ? 14 : 9);
+        if (sprinting) state.stamina = Math.max(0, state.stamina - 18 * dt);
+      } else {
+        state.stamina = Math.min(100, state.stamina + 20 * dt);
+      }
+      if (state.jumpY > 0 || state.jumpVy !== 0) {
+        state.jumpY += state.jumpVy * dt;
+        state.jumpVy -= 1220 * dt;
+        if (state.jumpY <= 0) {
+          state.jumpY = 0;
+          state.jumpVy = 0;
+        }
+      }
+    } else if (state.riderMode === "babetta") {
+      const specs = getBabettaSpecs();
+      const accelRate = 24 * specs.accelFactor;
+      if (state.rightHeld) {
+        state.facing = 1;
+        state.babettaSpeed = Math.min(specs.topSpeed, state.babettaSpeed + accelRate * dt);
+        sfx.braap(state.babettaSpeed / specs.topSpeed);
+      } else if (state.leftHeld) {
+        if (state.babettaSpeed > 4) {
+          state.babettaSpeed = Math.max(0, state.babettaSpeed - 55 * dt);
+        } else {
+          state.facing = -1;
+          state.babettaSpeed = Math.max(-22, state.babettaSpeed - 22 * dt);
+        }
+      } else {
+        state.babettaSpeed *= Math.pow(0.45, dt);
+        if (Math.abs(state.babettaSpeed) < 0.5) state.babettaSpeed = 0;
+      }
+
+      if (state.babettaWheelieAngle > 0) {
+        state.babettaWheelieAngle = Math.max(0, state.babettaWheelieAngle - 0.55 * dt);
+      }
+
+      const pxPerSec = (state.babettaSpeed / 120) * 560;
+      state.babettaWorldX = Math.max(180, Math.min(14800, state.babettaWorldX + pxPerSec * dt));
+      state.worldX = state.babettaWorldX;
+      state.babettaWheelAngle += (pxPerSec * dt) / 14;
+      state.stamina = Math.min(100, (Math.abs(state.babettaSpeed) / specs.topSpeed) * 100);
+    } else if (state.riderMode === "ladder" || state.riderMode === "roof") {
+      state.worldX = state.trainWorldX - (state.riderMode === "roof" ? 310 : 590);
+      const chalkRes = 1 - (state.chalkLevel - 1) * 0.12;
+      const snackRes = state.snackBuffTimer > 0 ? 0.65 : 1.0;
+      const windStress = Math.max(0, (state.trainWorldSpeed - 110) / 180);
+      if (windStress > 0.1) {
+        state.stamina = Math.max(0, state.stamina - windStress * state.currentTrain.gripDrainMult * chalkRes * snackRes * 8.5 * dt);
+        if (state.stamina <= 0) triggerFlyOff("Wind ripped your grip off the train!");
+      } else {
+        state.stamina = Math.min(100, state.stamina + 9 * dt);
+      }
+    } else if (state.riderMode === "cabin") {
+      state.worldX = state.trainWorldX - 310;
+      const cab = state.cabin;
+      if (cab.escapeActive) {
+        cab.escapeTimer -= dt;
+        el.escapeSubText.textContent = "Mash [SPACE] or Tap RUN! (" + Math.max(0, cab.escapeTimer).toFixed(1) + "s)";
+        if (cab.escapeTimer <= 0) {
+          cab.escapeActive = false;
+          el.copEscapeOverlay.style.display = "none";
+          const fine = Math.min(state.rubles, 90);
+          state.rubles -= fine;
+          cab.stolenCash = 0;
+          state.riderMode = "foot";
+          state.worldX = 2050;
+          state.babettaWorldX = 2080;
+          sfx.wipeout();
+          syncEconomyUI();
+          syncRiderUI();
+          setStatus("🚔 Caught by Transit Police! Loot confiscated & fined -" + fine + " ₽!", 3.5);
+        }
+      } else {
+        const moveDir = (state.rightHeld ? 1 : 0) - (state.leftHeld ? 1 : 0);
+        if (moveDir !== 0) {
+          state.facing = moveDir;
+          cab.playerX = Math.max(55, Math.min(775, cab.playerX + moveDir * 230 * dt));
+          state.walkCycle += dt * 12;
+        }
+        cab.copX += cab.copDir * 115 * dt;
+        if (cab.copX < 180) { cab.copX = 180; cab.copDir = 1; }
+        if (cab.copX > 730) { cab.copX = 730; cab.copDir = -1; }
+
+        const inBeam = (cab.copDir === 1 && cab.playerX > cab.copX && cab.playerX < cab.copX + 165) ||
+                       (cab.copDir === -1 && cab.playerX < cab.copX && cab.playerX > cab.copX - 165);
+        if (inBeam) {
+          cab.alert = Math.min(100, cab.alert + 72 * dt);
+          if (cab.alert >= 100) startCopEscapeMinigame();
+        } else {
+          cab.alert = Math.max(0, cab.alert - 22 * dt);
+        }
+        state.stamina = cab.alert;
+      }
+    }
+
+    // 5. Smooth Camera Tracking
+    const targetCamX = state.worldX - W * 0.36;
+    state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 8);
+
+    // 6. Active Food Delivery Timer & Drop-off Check
+    if (state.activeOrder) {
+      const ord = state.activeOrder;
+      ord.timeLeft -= dt;
+      const coolRate = (1.55 - state.bagLevel * 0.18) * (1 - state.heaterLevel * 0.18);
+      ord.warmth = Math.max(10, ord.warmth - Math.max(0.2, coolRate) * dt);
+      el.orderWarmthText.textContent = Math.round(ord.warmth) + "% Hot";
+      el.orderTimerText.textContent = Math.max(0, Math.ceil(ord.timeLeft)) + "s";
+
+      const distToDest = Math.abs(state.worldX - ord.dest.worldX);
+      const slowEnough = getActiveSpeed() <= 45;
+      if (distToDest < 170 && slowEnough && state.riderMode !== "cabin") {
+        completeDelivery();
+      } else if (ord.timeLeft <= 0) {
+        state.activeOrder = null;
+        el.activeOrderStrip.style.display = "none";
+        renderOrders();
+        setStatus("⏰ Delivery timer expired! Customer cancelled order.", 2.6);
+      }
+    }
+
+    // 7. Flares & Particles
+    for (let i = state.activeFlares.length - 1; i >= 0; i--) {
+      const f = state.activeFlares[i];
+      f.life -= dt;
+      f.vy += 220 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      for (let k = 0; k < 2; k++) {
+        state.particles.push({
+          x: f.x,
+          y: f.y,
+          vx: -40 + (Math.random() - 0.5) * 60,
+          vy: (Math.random() - 0.5) * 60,
+          life: 0.45 + Math.random() * 0.3,
+          maxLife: 0.75,
+          color: f.color,
+          size: f.isGold ? 5 : 4
+        });
+      }
+      if (f.life <= 0 || f.y > H * 0.82) state.activeFlares.splice(i, 1);
+    }
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // 8. HUD & Contextual Building Prompts
+    const bld = getNearbyBuilding();
+    if (bld) {
+      el.worldInteractBtn.style.display = "block";
+      el.worldInteractBtn.textContent = bld.title + " [E]";
+    } else if (state.riderMode === "ladder" || state.riderMode === "roof") {
+      el.worldInteractBtn.style.display = "block";
+      el.worldInteractBtn.textContent = "🚪 Enter Train Cabin & Rob [E]";
+    } else {
+      el.worldInteractBtn.style.display = "none";
+    }
+
+    const rSpd = Math.round(getActiveSpeed());
+    el.statRiderSpeed.textContent = rSpd + " km/h";
+    el.statTrainSpeed.textContent = state.trainPhase === "none" ? "No Train" : Math.round(state.trainWorldSpeed) + " km/h";
+
+    const zoneName = state.worldX < 1700 ? "Pezinok Town" : (state.worldX < 2550 ? "Central Station" : "Rail Corridor");
+    el.zoneLocationTag.textContent = zoneName;
+    el.routeTitle.textContent = zoneName + " (" + Math.round(state.worldX) + "m)";
+    el.routeProgress.style.width = Math.min(100, (state.worldX / 13000) * 100).toFixed(1) + "%";
+
+    el.speedBadge.textContent = state.riderMode.toUpperCase() + " • " + rSpd + " KM/H";
+    el.gripBar.style.width = Math.round(state.stamina) + "%";
+    el.gripText.textContent = Math.round(state.stamina) + "%";
+    el.gripBar.style.backgroundColor = state.riderMode === "cabin"
+      ? (state.cabin.alert > 65 ? "#ef4444" : "#f59e0b")
+      : (state.stamina > 45 ? "#10b981" : "#f43f5e");
+
+    el.statReaction.textContent = state.flyingOff ? "FLYING OFF!!"
+      : (state.riderMode === "cabin" ? "Sneaking in Cabin"
+      : (state.riderMode === "roof" ? "Roof Surfing!"
+      : (state.riderMode === "babetta" ? "Riding Babetta" : "Exploring Town")));
+
+    if (state.statusTimer > 0 && state.statusMsg) {
+      el.stationBannerText.textContent = state.statusMsg;
+    } else if (state.activeOrder) {
+      const rem = Math.max(0, Math.round(Math.abs(state.worldX - state.activeOrder.dest.worldX)));
+      el.stationBannerText.textContent = "Deliver to " + state.activeOrder.dest.name + " (" + rem + "m away)";
+    } else if (state.trainPhase === "boarding") {
+      el.stationBannerText.textContent = "🚪 " + state.currentTrain.name + " at Platform! Press ▲ Climb [W]";
+    } else {
+      el.stationBannerText.textContent = "Tune Babetta, Deliver Food, or Rob Trains!";
+    }
+  }
+
+  // =========================================================
+  // 13. 2.5D RENDERING (TOWN, STATION, BABETTA, TRAIN & CABIN)
+  // =========================================================
+  function drawScene() {
+    if (state.riderMode === "cabin" && state.currentTrain) {
+      drawTrainCabinInterior();
+      return;
+    }
+
+    const sky = SKY_THEMES[state.skyIdx];
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Sky & Celestial Body
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.78);
+    skyGrad.addColorStop(0, sky.top);
+    skyGrad.addColorStop(0.55, sky.mid);
+    skyGrad.addColorStop(1, sky.bot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = sky.sunColor;
+    ctx.beginPath();
+    ctx.arc(W * 0.78, sky.sunY, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Distant & Mid Parallax Hills
+    ctx.fillStyle = sky.farHill;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.76);
+    for (let x = -400; x <= W + 400; x += 260) {
+      const hx = x - ((state.cameraX * 0.12) % 260);
+      ctx.quadraticCurveTo(hx + 130, H * 0.52, hx + 260, H * 0.76);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = sky.nearHill;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.78);
+    for (let x = -400; x <= W + 400; x += 220) {
+      const hx = x - ((state.cameraX * 0.28) % 220);
+      ctx.quadraticCurveTo(hx + 110, H * 0.61, hx + 220, H * 0.78);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    const wireTopY = H * 0.14;
+    const wireContactY = H * 0.27;
+    const trackTopY = H * 0.76;
+
+    // 3. Catenary Wires & Poles (From Station x=1650 onward)
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 2;
+    const railStartScreenX = Math.max(0, 1650 - state.cameraX);
+    if (railStartScreenX < W) {
+      ctx.beginPath();
+      ctx.moveTo(railStartScreenX, wireTopY);
+      ctx.lineTo(W, wireTopY);
+      ctx.moveTo(railStartScreenX, wireContactY);
+      ctx.lineTo(W, wireContactY);
+      ctx.stroke();
+    }
+
+    const firstPole = Math.floor(Math.max(1700, state.cameraX - 100) / 480) * 480;
+    for (let wx = firstPole; wx < state.cameraX + W + 200; wx += 480) {
+      const sx = wx - state.cameraX;
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(sx, wireTopY - 12, 8, trackTopY - wireTopY + 12);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx + 4, wireTopY + 4);
+      ctx.lineTo(sx - 30, wireContactY);
+      ctx.stroke();
+    }
+
+    // 4. Town Buildings, Trees & Streetlamps (x = 0..1700)
+    TOWN_BUILDINGS.forEach(function(b) {
+      const bx = b.x - state.cameraX;
+      if (bx + b.w < -100 || bx - b.w > W + 100) return;
+      const left = bx - b.w / 2;
+      const top = trackTopY + 20 - b.h;
+
+      drawRoundRect(ctx, left, top, b.w, b.h, 8, b.color, "#1e293b");
+      ctx.fillStyle = b.accent;
+      ctx.fillRect(left, top, b.w, 7);
+
+      // Lit Windows
+      for (let wy = top + 24; wy < top + b.h - 48; wy += 36) {
+        for (let wx = left + 20; wx < left + b.w - 30; wx += 42) {
+          drawRoundRect(ctx, wx, wy, 24, 22, 4, sky.lampsOn ? "#fef08a" : "#38bdf8");
+        }
+      }
+
+      // Signboard
+      drawRoundRect(ctx, bx - b.w * 0.44, top - 24, b.w * 0.88, 22, 6, "#0f172a", b.accent);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 10.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(b.title, bx, top - 9);
+
+      // Entrance Door
+      drawRoundRect(ctx, bx - 18, trackTopY + 20 - 44, 36, 44, 4, "#0f172a", b.accent);
+
+      // Persistent Hand-Drawn Graffiti on the Town Legal Wall
+      if (b.id === "kiosk") {
+        ctx.drawImage(townWallArtCanvas, left + 6, top + 28, b.w - 12, b.h - 32);
+      }
+
+      // Delivery Drop-off Beacon if Active Order targets Apartments
+      if (state.activeOrder && state.activeOrder.dest.id === b.id) {
+        drawBeacon(bx, top - 42, "DROP OFF");
+      }
+    });
+
+    // Streetlamps & Town Trees
+    for (let lx = 220; lx <= 1620; lx += 350) {
+      const sx = lx - state.cameraX;
+      if (sx < -40 || sx > W + 40) continue;
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(sx - 2, trackTopY - 95, 4, 115);
+      ctx.fillStyle = sky.lampsOn ? "#fef08a" : "#cbd5e1";
+      ctx.beginPath();
+      ctx.arc(sx, trackTopY - 96, 6, 0, Math.PI * 2);
+      ctx.fill();
+      if (sky.lampsOn) {
+        ctx.fillStyle = "rgba(254, 240, 138, 0.14)";
+        ctx.beginPath();
+        ctx.moveTo(sx, trackTopY - 94);
+        ctx.lineTo(sx - 45, trackTopY + 20);
+        ctx.lineTo(sx + 45, trackTopY + 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // 5. Central Station & Intercity Destination Platforms
+    DESTINATIONS.forEach(function(dest) {
+      if (dest.id === "apartments") return;
+      const sx = dest.worldX - state.cameraX;
+      if (sx < -320 || sx > W + 320) return;
+      drawStationPlatform(sx, trackTopY, dest.name);
+      if (state.activeOrder && state.activeOrder.dest.id === dest.id) {
+        drawBeacon(sx, trackTopY - 145, "DELIVER HERE");
+      }
+    });
+
+    // 6. Ground Layers: Town Asphalt Road + Railway Trackbed
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, trackTopY + 18, W, H - (trackTopY + 18));
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(0, trackTopY + 20, W, 38);
+
+    // Dashed road line
+    ctx.fillStyle = "#94a3b8";
+    const dashStart = Math.floor(state.cameraX / 60) * 60;
+    for (let dx = dashStart; dx < state.cameraX + W + 60; dx += 60) {
+      ctx.fillRect(dx - state.cameraX, trackTopY + 38, 28, 3);
+    }
+
+    // Steel Rails & Sleepers (x >= 1650)
+    if (railStartScreenX < W) {
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(railStartScreenX, trackTopY, W - railStartScreenX, 18);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(railStartScreenX, trackTopY + 2, W - railStartScreenX, 4);
+    }
+
+    // 7. Town NPCs & Stray Cats
+    state.npcs.forEach(function(npc) {
+      const nx = npc.x - state.cameraX;
+      if (nx < -40 || nx > W + 40) return;
+      drawTownNpc(nx, trackTopY + 34, npc);
+    });
+    state.cats.forEach(function(cat) {
+      const cx = cat.x - state.cameraX;
+      if (cx < -30 || cx > W + 30) return;
+      drawCat(cx, trackTopY + 38, cat);
+    });
+
+    // 8. Active Train (World Coordinate Rendered)
+    const roofY = H * 0.41;
+    const bottomY = trackTopY - 4;
+    if (state.trainPhase !== "none" && state.currentTrain) {
+      const noseScreenX = state.trainWorldX - state.cameraX;
+      drawTrain(state.currentTrain, roofY, bottomY, noseScreenX, wireContactY);
+    }
+
+    // 9. Physical Jawa Babetta 210 & Human Rider
+    const mopedScreenX = state.babettaWorldX - state.cameraX;
+    const roadY = trackTopY + 42;
+    drawBabetta210(mopedScreenX, roadY, state.babettaWheelAngle, state.babettaWheelieAngle, state.babettaColor, state.riderMode === "babetta");
+
+    drawHumanRider(roofY, bottomY, roadY);
+
+    // 10. Signal Flares & Wind Speed Lines
+    drawFlares();
+    if (state.skyGlowAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = state.skyGlowAlpha;
+      ctx.fillStyle = state.skyGlowColor;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    const activeSpd = getActiveSpeed();
+    if (activeSpd > 35) {
+      const aScale = Math.min(1, (activeSpd - 35) / 180);
+      state.windLines.forEach(function(wl) {
+        wl.x -= (activeSpd * 3.5) * 0.016;
+        if (wl.x + wl.len < 0) wl.x = W + 40;
+        ctx.strokeStyle = "rgba(255,255,255," + (wl.alpha * aScale).toFixed(2) + ")";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wl.x, wl.y);
+        ctx.lineTo(wl.x + wl.len, wl.y);
+        ctx.stroke();
+      });
+    }
+  }
+
+  function drawBeacon(x, y, label) {
+    const bob = Math.sin(state.time * 6) * 5;
+    drawRoundRect(ctx, x - 44, y - 22 + bob, 88, 20, 999, "#ea580c", "#fde047");
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 9.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("▼ " + label, x, y - 9 + bob);
+  }
+
+  function drawStationPlatform(cx, trackTopY, name) {
+    const platW = 420;
+    const platH = 34;
+    const platX = cx - platW / 2;
+    const platY = trackTopY - platH;
+
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(platX + 40, platY - 105, 8, 105);
+    ctx.fillRect(platX + platW - 48, platY - 105, 8, 105);
+    drawRoundRect(ctx, platX + 16, platY - 120, platW - 32, 20, 7, "#1e3a8a");
+
+    drawRoundRect(ctx, cx - 95, platY - 86, 190, 32, 7, "#1d4ed8", "#ffffff");
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(name, cx, platY - 66);
+
+    drawRoundRect(ctx, platX, platY, platW, platH, 5, "#cbd5e1");
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(platX + 4, platY + 2, platW - 8, 4);
+  }
+
+  function drawTownNpc(x, y, npc) {
+    ctx.save();
+    ctx.translate(x, y);
+    const swing = Math.sin(npc.step) * 5;
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(-swing, 0);
+    ctx.moveTo(0, -16);
+    ctx.lineTo(swing, 0);
+    ctx.stroke();
+
+    drawRoundRect(ctx, -6, -34, 12, 19, 4, npc.jacket);
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(0, -40, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = npc.hair;
+    ctx.beginPath();
+    ctx.arc(0, -42, 5.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCat(x, y, cat) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(cat.dir, 1);
+    ctx.fillStyle = cat.color;
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 9, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(8, -9, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = cat.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-8, -7);
+    ctx.quadraticCurveTo(-14, -14 + Math.sin(cat.step) * 3, -11, -18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrain(train, roofY, bottomY, noseX, wireContactY) {
+    const trainH = bottomY - roofY;
+    const rearX = noseX - 840;
+
+    // Pantograph or Steam Chimney
+    const pantoX = rearX + 190;
+    if (train.noseStyle !== "steam") {
+      const midX = pantoX + 26;
+      const midY = (roofY + wireContactY) * 0.5;
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(pantoX - 14, roofY);
+      ctx.lineTo(pantoX + 16, roofY);
+      ctx.moveTo(pantoX, roofY);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(pantoX - 5, wireContactY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pantoX - 22, wireContactY);
+      ctx.lineTo(pantoX + 12, wireContactY);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(noseX - 75, roofY - 22, 20, 22);
+    }
+
+    // Wheels
+    const wheelR = 13;
+    const wheelY = bottomY + 4;
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(rearX, bottomY - 5, 815, 10);
+    [110, 220, 520, 640].forEach(function(off) {
+      const wx = rearX + off;
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(wx, wheelY, wheelR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.arc(wx, wheelY, wheelR * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Coach Body
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(rearX, roofY);
+    if (train.noseStyle === "boxy" || train.noseStyle === "freight") {
+      ctx.lineTo(noseX - 18, roofY);
+      ctx.quadraticCurveTo(noseX, roofY, noseX, roofY + 22);
+      ctx.lineTo(noseX, bottomY - 10);
+      ctx.quadraticCurveTo(noseX, bottomY, noseX - 16, bottomY);
+    } else if (train.noseStyle === "sloped" || train.noseStyle === "steam") {
+      ctx.lineTo(noseX - 88, roofY);
+      ctx.quadraticCurveTo(noseX - 24, roofY + 10, noseX, bottomY - 18);
+      ctx.quadraticCurveTo(noseX + 2, bottomY, noseX - 22, bottomY);
+    } else {
+      ctx.lineTo(noseX - 165, roofY);
+      ctx.bezierCurveTo(noseX - 75, roofY, noseX - 16, roofY + trainH * 0.38, noseX, bottomY - 18);
+      ctx.quadraticCurveTo(noseX + 3, bottomY, noseX - 24, bottomY);
+    }
+    ctx.lineTo(rearX, bottomY);
+    ctx.closePath();
+
+    ctx.fillStyle = train.bodyTop;
+    ctx.fill();
+    ctx.clip();
+
+    const stripeY = roofY + trainH * 0.56;
+    const stripeH = trainH * 0.26;
+    ctx.fillStyle = train.bodyStripe;
+    ctx.fillRect(rearX, stripeY, 880, stripeH);
+    ctx.fillStyle = train.accent;
+    ctx.fillRect(rearX, stripeY - 4, 880, 4);
+
+    const winY = roofY + trainH * 0.20;
+    const winH = trainH * 0.27;
+    for (let wx = rearX + 80; wx < noseX - 125; wx += 82) {
+      if (train.noseStyle === "freight") {
+        ctx.fillStyle = "rgba(0,0,0,0.25)";
+        ctx.fillRect(wx, roofY + 12, 10, trainH - 24);
+      } else {
+        drawRoundRect(ctx, wx, winY, 54, winH, 9, "#1e293b");
+      }
+    }
+
+    // Persistent Hand-Drawn Player Graffiti Piece on the Train Carriage!
+    if (trainArtLayers[train.id]) {
+      ctx.drawImage(trainArtLayers[train.id], rearX + 185, roofY + 14, 470, trainH - 24);
+    }
+
+    // Rear Grab-Ladder
+    const ladderX = rearX + 250;
+    drawRoundRect(ctx, ladderX - 16, roofY + 16, 32, trainH - 24, 5, "rgba(226, 232, 240, 0.85)");
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(ladderX - 18, roofY + 8);
+    ctx.lineTo(ladderX - 18, bottomY - 8);
+    ctx.moveTo(ladderX + 18, roofY + 8);
+    ctx.lineTo(ladderX + 18, bottomY - 8);
+    ctx.stroke();
+    for (let ry = roofY + 16; ry < bottomY - 10; ry += 18) {
+      ctx.beginPath();
+      ctx.moveTo(ladderX - 18, ry);
+      ctx.lineTo(ladderX + 18, ry);
+      ctx.stroke();
+    }
+
+    drawRoundRect(ctx, noseX - 72, winY, 54, winH + 4, 8, "#0f172a");
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.ellipse(noseX - 18, stripeY + stripeH * 0.52, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBabetta210(x, groundY, wheelAngle, wheelieAngle, frameColor, hasRider) {
+    if (x < -120 || x > W + 120) return;
+    ctx.save();
+    ctx.translate(x - 24, groundY - 13);
+    ctx.rotate(-wheelieAngle);
+    ctx.translate(24, 0);
+
+    // 16-inch Spoked Wheels
+    [-24, 24].forEach(function(wx) {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(wx, 0, 12, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(wx, 0, 9.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let a = 0; a < 4; a++) {
+        const ang = wheelAngle + (a * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(wx + Math.cos(ang) * 9, Math.sin(ang) * 9);
+        ctx.lineTo(wx - Math.cos(ang) * 9, -Math.sin(ang) * 9);
+        ctx.stroke();
+      }
+    });
+
+    // Chrome Exhaust Pipe
+    ctx.strokeStyle = state.tuning.exhaust >= 2 ? "#38bdf8" : "#cbd5e1";
+    ctx.lineWidth = state.tuning.exhaust >= 1 ? 4.5 : 3;
+    ctx.beginPath();
+    ctx.moveTo(-2, -6);
+    ctx.lineTo(-28, -4);
+    ctx.stroke();
+
+    // 2-Stroke Engine Block
+    drawRoundRect(ctx, -8, -15, 15, 11, 3, state.tuning.cylinder >= 2 ? "#f59e0b" : "#94a3b8");
+
+    // Step-Through Frame & Tank
+    ctx.strokeStyle = frameColor;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-22, -12);
+    ctx.lineTo(-10, -24);
+    ctx.lineTo(10, -24);
+    ctx.lineTo(18, -32);
+    ctx.stroke();
+
+    drawRoundRect(ctx, 2, -31, 14, 7, 3, frameColor);
+    drawRoundRect(ctx, -18, -30, 14, 5, 2.5, "#1e293b");
+
+    if (state.rackLevel > 0) {
+      drawRoundRect(ctx, -31, -35, 13, 11, 2.5, "#ea580c", "#fde047");
+    }
+
+    // Forks, Handlebars & Headlight
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    ctx.lineTo(15, -39);
+    ctx.lineTo(10, -41);
+    ctx.stroke();
+
+    ctx.fillStyle = hasRider ? "#fef08a" : "#94a3b8";
+    ctx.beginPath();
+    ctx.arc(21, -32, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHumanRider(roofY, bottomY, roadY) {
+    let sx = state.worldX - state.cameraX;
+    let sy = roadY - state.jumpY;
+    let rot = 0;
+
+    if (state.flyingOff) {
+      sx = state.flyX - state.cameraX;
+      sy = roadY - state.flyY;
+      rot = state.flyRot;
+    } else if (state.riderMode === "ladder") {
+      sy = (roofY + bottomY) * 0.54;
+      rot = -0.32;
+    } else if (state.riderMode === "roof") {
+      sy = roofY;
+      rot = -0.10;
+    } else if (state.riderMode === "babetta") {
+      sy = roadY - 12;
+      rot = -state.babettaWheelieAngle + 0.16;
+    }
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (!state.flyingOff && state.riderMode !== "ladder" && state.riderMode !== "roof") {
+      ctx.scale(state.facing, 1);
+    }
+    ctx.rotate(rot);
+
+    // Thermal Food Delivery Backpack
+    if (state.activeOrder) {
+      drawRoundRect(ctx, -20, -48, 14, 21, 3, "#ea580c", "#fde047");
+    }
+
+    // Legs
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    if (state.riderMode === "babetta") {
+      ctx.beginPath();
+      ctx.moveTo(-6, -24);
+      ctx.lineTo(5, -16);
+      ctx.lineTo(2, -3);
+      ctx.stroke();
+    } else if (state.riderMode === "roof") {
+      ctx.beginPath();
+      ctx.moveTo(-6, -18);
+      ctx.lineTo(-16, -4);
+      ctx.moveTo(4, -18);
+      ctx.lineTo(14, -4);
+      ctx.stroke();
+    } else {
+      const stride = (state.leftHeld || state.rightHeld) ? Math.sin(state.walkCycle) * 8 : 0;
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(-stride, -2);
+      ctx.moveTo(0, -22);
+      ctx.lineTo(stride, -2);
+      ctx.stroke();
+    }
+
+    // Torso Hoodie
+    const torsoTopY = state.riderMode === "roof" ? -38 : -44;
+    drawRoundRect(ctx, -7, torsoTopY, 14, 22, 5, "#2563eb", "#1d4ed8");
+
+    // Arm & Selfie Phone
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(2, torsoTopY + 5);
+    ctx.lineTo(state.phone ? 15 : 10, torsoTopY + (state.selfieTimer > 0 ? -4 : 11));
+    ctx.stroke();
+
+    if (state.phone) {
+      drawRoundRect(ctx, 13, torsoTopY + (state.selfieTimer > 0 ? -12 : 3), 4, 10, 1.5, "#0f172a");
+      ctx.fillStyle = state.selfieTimer > 0 ? "#ffffff" : "#38bdf8";
+      ctx.fillRect(14, torsoTopY + (state.selfieTimer > 0 ? -10 : 5), 2, 6);
+    }
+
+    // Head & Hair
+    const headY = torsoTopY - 8;
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(1, headY, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 7.2, Math.PI * 0.9, Math.PI * 2.05);
+    ctx.fill();
+
+    if (state.aviator) {
+      drawRoundRect(ctx, 2, headY - 2, 6, 3.5, 1, "#0f172a", "#fbbf24");
+    } else {
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(4.5, headY - 0.5, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================
+  // 14. TRAIN INTERIOR CUTAWAY CABIN (HEIST & COP FLASHLIGHT)
+  // =========================================================
+  function drawTrainCabinInterior() {
+    const tr = state.currentTrain;
+    const cab = state.cabin;
+    ctx.clearRect(0, 0, W, H);
+
+    // Passing Scenery Outside Cabin Windows
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(0, 0, W, H);
+    const poleScroll = (state.time * (140 + state.trainWorldSpeed * 3.5)) % 280;
+    ctx.fillStyle = "#64748b";
+    for (let px = -poleScroll; px < W + 280; px += 280) {
+      ctx.fillRect(px, 40, 12, 260);
+    }
+
+    // Carriage Interior Shell
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, 0, W, 62);
+    ctx.fillRect(0, 345, W, H - 345);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, 62, W, 283);
+
+    // Large Panoramic Windows
+    for (let wx = 75; wx < W - 120; wx += 185) {
+      drawRoundRect(ctx, wx, 92, 135, 115, 12, "#7dd3fc", "#0f172a");
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.fillRect(wx + 12, 102, 24, 95);
+    }
+
+    // Overhead Luggage Racks & Seats
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(45, 76, W - 90, 6);
+    for (let sx = 95; sx < W - 130; sx += 185) {
+      drawRoundRect(ctx, sx, 265, 36, 80, 6, tr.bodyStripe);
+      drawRoundRect(ctx, sx + 85, 265, 36, 80, 6, tr.bodyStripe);
+    }
+
+    // Exit Door on Left
+    drawRoundRect(ctx, 18, 120, 44, 225, 6, "#0f172a", "#4ade80");
+    ctx.fillStyle = "#4ade80";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT", 40, 112);
+
+    // Heist Loot Targets
+    cab.lootSpots.forEach(function(spot) {
+      if (spot.taken) return;
+      const pulse = Math.sin(state.time * 7) * 3;
+      drawRoundRect(ctx, spot.x - 24, 295 + pulse, 48, 34, 7, "#f59e0b", "#fef08a");
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("+" + spot.value + "₽", spot.x, 286 + pulse);
+    });
+
+    // Player Character in Cabin
+    ctx.save();
+    ctx.translate(cab.playerX, 345);
+    ctx.scale(state.facing, 1);
+    const stride = (state.leftHeld || state.rightHeld) ? Math.sin(state.walkCycle) * 7 : 0;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(-stride, 0);
+    ctx.moveTo(0, -24);
+    ctx.lineTo(stride, 0);
+    ctx.stroke();
+    drawRoundRect(ctx, -8, -48, 16, 25, 5, "#2563eb");
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(0, -56, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Patrolling Transit Cop + Flashlight Cone
+    ctx.save();
+    ctx.translate(cab.copX, 345);
+    ctx.scale(cab.copDir, 1);
+
+    const beamGrad = ctx.createLinearGradient(12, -42, 175, -20);
+    beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+    beamGrad.addColorStop(1, "rgba(254, 240, 138, 0.0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(12, -42);
+    ctx.lineTo(175, -78);
+    ctx.lineTo(175, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    drawRoundRect(ctx, -9, -50, 18, 28, 5, "#1e3a8a", "#60a5fa");
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(0, -58, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    drawRoundRect(ctx, -9, -68, 18, 6, 2, "#0f172a", "#facc15");
+    ctx.restore();
+  }
+
+  function drawFlares() {
+    state.particles.forEach(function(p) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    state.activeFlares.forEach(function(f) {
+      ctx.save();
+      const grad = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, 36);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.35, f.color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // =========================================================
+  // 15. ANALOG + DIGITAL SPEEDOMETER
+  // =========================================================
+  function drawSpeedometer() {
+    const cx = 60;
+    const cy = 60;
+    const r = 52;
+    const specs = getBabettaSpecs();
+    const maxGauge = state.riderMode === "babetta" ? specs.topSpeed : (state.currentTrain ? state.currentTrain.maxSpeed : 160);
+
+    sCtx.clearRect(0, 0, 120, 120);
+    const startA = Math.PI * 0.78;
+    const endA = Math.PI * 2.22;
+    const sweep = endA - startA;
+    const redA = startA + 0.75 * sweep;
+
+    sCtx.lineWidth = 6;
+    sCtx.lineCap = "round";
+    sCtx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    sCtx.beginPath();
+    sCtx.arc(cx, cy, r - 4, startA, redA);
+    sCtx.stroke();
+
+    sCtx.strokeStyle = "rgba(248, 113, 113, 0.8)";
+    sCtx.beginPath();
+    sCtx.arc(cx, cy, r - 4, redA, endA);
+    sCtx.stroke();
+
+    const spd = Math.max(0, Math.min(maxGauge, getActiveSpeed()));
+    const ratio = maxGauge > 0 ? spd / maxGauge : 0;
+    const spdA = startA + ratio * sweep;
+
+    sCtx.strokeStyle = ratio > 0.75 ? "#ef4444" : (state.riderMode === "babetta" ? "#fb923c" : "#60a5fa");
+    sCtx.beginPath();
+    sCtx.arc(cx, cy, r - 4, startA, spdA);
+    sCtx.stroke();
+
+    sCtx.save();
+    sCtx.translate(cx, cy);
+    sCtx.rotate(spdA);
+    sCtx.strokeStyle = "#ffffff";
+    sCtx.lineWidth = 3.5;
+    sCtx.beginPath();
+    sCtx.moveTo(-6, 0);
+    sCtx.lineTo(r - 12, 0);
+    sCtx.stroke();
+    sCtx.restore();
+
+    sCtx.fillStyle = "#f8fafc";
+    sCtx.beginPath();
+    sCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+    sCtx.fill();
+
+    sCtx.fillStyle = "#ffffff";
+    sCtx.font = "bold 17px sans-serif";
+    sCtx.textAlign = "center";
+    sCtx.fillText(String(Math.round(spd)), cx, cy + 28);
+
+    sCtx.fillStyle = "#94a3b8";
+    sCtx.font = "bold 9.5px sans-serif";
+    sCtx.fillText("KM/H", cx, cy + 41);
+  }
+
+  // =========================================================
+  // 16. SAFE INITIALIZATION & ANIMATION LOOP
+  // =========================================================
+  let lastTime = performance.now();
+
+  function frame(now) {
+    try {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      update(dt);
+      drawScene();
+      drawSpeedometer();
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    }
+    requestAnimationFrame(frame);
+  }
+
+  try {
+    initGraffitiStudioUI();
+    generateOrders();
+    renderTuningGarage();
+    syncRiderUI();
+    syncEconomyUI();
+    drawScene();
+    drawSpeedometer();
+    lastTime = performance.now();
+    requestAnimationFrame(frame);
+  } catch (err) {
+    showError(err && err.message ? err.message : String(err));
+  }
+
+  // Register Service Worker for Offline PWA Support
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function() {
+      navigator.serviceWorker.register("./sw.js").catch(function() {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
